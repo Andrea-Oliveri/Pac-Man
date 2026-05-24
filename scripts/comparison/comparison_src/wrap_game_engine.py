@@ -4,6 +4,7 @@
 import inspect
 from copy import deepcopy as _deepcopy
 from contextlib import contextmanager
+from enum import IntEnum
 
 import pyglet
 pyglet.options.shadow_window = False  # See explaination in pacman.py at repo root.
@@ -137,13 +138,11 @@ _WINDOW = Window(LAYOUT_N_COLS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
 class GameFrames(AbstractFrameGenerator):
     def __init__(self, game = None, **kwargs):
         super().__init__(**kwargs)
-
-        # Public attribute: game can be accessed and modified from the exterior.
-        self.game = game if game is not None else Game()
+        self._game = None
+        self._set_game(game if game is not None else Game())
 
     @contextmanager
     def _make_stream(self):
-        self._check_game_attribute()
         yield
 
     def _get_original_frame_height_width(self):
@@ -160,18 +159,40 @@ class GameFrames(AbstractFrameGenerator):
         return success, _WINDOW.draw_frame(self.game)
 
     def _grab_frame(self):
-        self._check_game_attribute()
         try:
             self.game.event_update_state()
         except Exception:
             return False
         return True
 
-    def _check_game_attribute(self):
-        if not isinstance(self.game, Game):
-            raise TypeError(f"self.game must be of type {Game.__name__}. Got: {self.game.__class__.__name__}.")
+    def _set_game(self, game):
+        if not isinstance(game, Game):
+            raise TypeError(f"game must be of type {Game.__name__}. Got: {self.game.__class__.__name__}.")
+        self._game = game
+
+    def move_and_read_frame(self, move):
+        control_map = {
+            Moves.UP   : pyglet.key.UP,
+            Moves.DOWN : pyglet.key.DOWN,
+            Moves.LEFT : pyglet.key.LEFT,
+            Moves.RIGHT: pyglet.key.RIGHT
+        }
+        pacman_state_before = self._get_pacman_state()
+        self._game.event_key_pressed(control_map[move], modifiers = None)
+        frame = self._read_frame()
+        pacman_state_after = self._get_pacman_state()
+        return pacman_state_before != pacman_state_after, frame
+
+    def _get_pacman_direction_state(self):
+        return self._game._pacman._direction, self._game._pacman._direction_input
 
 
-__all__ = ["GameFrames"]
+    game = property(lambda self: self._game, _set_game)
+
+
+Moves = IntEnum("Moves", ["UP", "DOWN", "RIGHT", "LEFT"])
+
+
+__all__ = ["GameFrames", "Moves"]
 
 # -----------------------------------------------------------------

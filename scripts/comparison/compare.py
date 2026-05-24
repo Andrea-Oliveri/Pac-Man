@@ -12,7 +12,7 @@ from comparison_src.wrap_videos import Video
 class Results:
     viewport: Region
     maze_region: Region
-    scale_factors: dict[str: (int, float)]
+    scale_factors: dict[str: int | float]
 
 
 
@@ -95,9 +95,7 @@ if __name__ == "__main__":
             )
         )
 
-        image_registration = ImageRegistration().setup(video_results.maze_region, game_results.maze_region)
-
-        _persistant_cache_dump("video_results", "game_results", "level_frame_ranges", "image_registration")
+        _persistant_cache_dump("video_results", "game_results", "level_frame_ranges")
 
     # The rest of the script was created assuming a reference video which is a perfect lossless
     # recording of a Pacman game: no video-encoding artefacts, no horizontal or vertical scaling.
@@ -106,6 +104,11 @@ if __name__ == "__main__":
         raise RuntimeError(
             "The video scaling factors are not exactly 1. Are you sure you are using a pixel-perfect recording?"
         )
+    if Video(video_path = REFERENCE_VIDEO_PATH)._get_fps() != GameFrames()._get_fps():
+        raise RuntimeError(
+            "Mis-matched FPS between video and game engine."
+        )
+
 
 
     quit()
