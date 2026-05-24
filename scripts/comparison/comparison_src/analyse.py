@@ -5,7 +5,7 @@ import itertools
 import cv2
 import numpy as np
 
-from .constants import Position, MatchResults, Region, PARALLEL_MAX_WORKERS, LEVEL_START_END_DETECTION_THR, TEMPLATE_LEVEL_START_PATH
+from .constants import Position, MatchResults, Region, PARALLEL_MAX_WORKERS, LEVEL_START_END_DETECTION_THR, TEMPLATE_LEVEL_START_PATH, TEMPLATE_LEVEL_END_PATH
 from . import utils
 
 
@@ -72,13 +72,13 @@ def find_scale_and_maze_region(frames_generator, scale_pixels_trial_range = 20, 
     return scale_height, scale_width, maze_region
 
 
-def find_start_end_levels(frames_generator, template_level_start_path, template_level_end_path, level_start_end_detection_thr = LEVEL_START_END_DETECTION_THR):
+def find_start_end_levels(frames_generator, template_level_start_path = TEMPLATE_LEVEL_START_PATH, template_level_end_path = TEMPLATE_LEVEL_END_PATH, level_start_end_detection_thr = LEVEL_START_END_DETECTION_THR):
     # Load templates for level start and level end. Must not have any alpha channel because if it does template match considers transparency in match.
     template_level_start = utils.load_image(template_level_start_path, transparency = False)
     template_level_end   = utils.load_image(template_level_end_path  , transparency = False)
 
     # Confirm frames_generator has an active viewport and scaling since otherwise the below algorithm will be wrong.
-    for attr_name in "viewport", "scaling_factors":
+    for attr_name in "viewport", "scale_factors":
         if getattr(frames_generator, attr_name) is None:
             raise RuntimeError(f"Provided frames_generator does not have an active {attr_name}.")
 
@@ -108,6 +108,35 @@ def _match_template_whole_video(frames_generator, sprites, batch_max_bytes = 102
         bytes_per_iter = sum(e.nbytes for e in arrays_iter if e is not None)
         return max(batch_max_bytes // bytes_per_iter, 1)
 
+    def _check_all_args(frame, sprites, masks):
+        _check_image_shape(frame, n_channels = 3)
+
+        if not isinstance(sprites, (list, tuple)) or not isinstance(masks, (list, tuple)):
+            raise RuntimeError(f"Arguments sprites and masks should both be either list or tuple. Got {type(sprites)} and {type(masks)} respectively.")
+        if len(sprites) != len(masks):
+            raise RuntimeError(f"The number of sprites and masks do not match. Got {len(sprites)} and {len(masks)} respectively.")
+
+        frame_height, frame_width, _ = frame.shape
+        for sprite, mask in zip(sprites, masks):
+            _check_image_shape(sprite, n_channels = 3)
+            sprite_height, sprite_width, _ = sprite.shape
+            if frame_height < sprite_height or frame_width < sprite_width:
+                raise RuntimeError(
+                    "Expected sprites to be smaller or equal to frame in all dimentions. "
+                    f"Got frame (height={frame_height}, width={frame_width}) "
+                    f"and sprite (height={sprite_height}, width={sprite_width})."
+                )
+
+            if mask is not None:
+                _check_image_shape(mask, n_channels = 1)
+                mask_height, mask_width = mask.shape
+                if mask_height != sprite_height or mask_width != sprite_width:
+                    raise RuntimeError(
+                        "Expected mask and sprite to have same heigth and width. "
+                        f"Got sprite (height={sprite_height}, width={sprite_width}) "
+                        f"and mask (height={mask_height}, width={mask_width})."
+                    )
+
     if not isinstance(sprites, (tuple, list)):
         raise RuntimeError(f"Expected sprites argument to be a list or tuple of images. Got {type(sprites)}")
 
@@ -124,6 +153,9 @@ def _match_template_whole_video(frames_generator, sprites, batch_max_bytes = 102
     first_iter_args = next(iterator)
     batch_size = _get_batch_size(*first_iter_args, batch_max_bytes)
     iterator = itertools.chain([first_iter_args], iterator)
+
+    _check_all_args(*first_iter_args)
+
     del first_iter_args
 
     results = []
@@ -138,24 +170,22 @@ def _init_worker():
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-def _check_image_shape(image, n_channels, n_dims = 3):
+def _check_image_shape(image, n_channels):
     if not isinstance(n_channels, (tuple, list)):
         n_channels = [n_channels]
 
-    if image.ndim != n_dims or image.shape[-1] not in n_channels:
-        raise RuntimeError(f"Expected image with {n_dims} dimentions, with last one encoding one of {n_channels} channels. Instead got shape: {image.shape}")
+    success = False
+    for n in n_channels:
+        if (image.ndim == 2 and n == 1) or (image.ndim == 3 and n == image.shape[-1]):
+            success = True
+            break
+
+    if not success:
+        raise RuntimeError(f"Expected image with number of channels in {n_channels}. Instead got shape: {image.shape}")
 
 
 def _analyse_frame(args):
     frame, sprites, masks = args
-
-    if not isinstance(sprites, (list, tuple)) or not isinstance(masks, (list, tuple)):
-        raise RuntimeError(f"Arguments sprites and masks should both be either list or tuple. Got {type(sprites)} and {type(masks)} respectively.")
-    if len(sprites) != len(masks):
-        raise RuntimeError(f"The number of sprites and masks do not match. Got {len(sprites)} and {len(masks)} respectively.")
-
-    crop_position = Position(row = 0, col = 0)
-    _check_image_shape(frame, n_channels = 3)
 
     results = []
     for sprite, mask in zip(sprites, masks):
@@ -169,6 +199,6 @@ def _analyse_frame(args):
         denominator = np.sum(mask != 0, axis = None) if mask is not None else sprite.shape[0] * sprite.shape[1]
         min_val = np.sqrt(min_val / denominator)
 
-        results.append(MatchResults(Position(row, col) + crop_position, min_val))
+        results.append(MatchResults(Position(row, col), min_val))
 
     return results
