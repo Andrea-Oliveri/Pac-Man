@@ -10,7 +10,13 @@ class AbstractFrameGenerator(abc.ABC):
 
     def __init__(self, frames_start = 0, frames_step = 1, frames_number = None, viewport = None, scale_factors = None, progress_bar = False):
         self._frame_to_grab = _FramesToGrab(frames_start, frames_step, frames_number, self._get_frames_count())
-        self._progress_bar = progress_bar
+        self._progress_bar_kwargs = dict(
+            ascii = True,
+            leave = False,
+            smoothing = 0,
+            disable = not (progress_bar is True or isinstance(progress_bar, str)),
+            desc = progress_bar if isinstance(progress_bar, str) else None
+        )
         self._viewport = None
         self._scale_factors = None
         self._set_viewport(viewport)
@@ -20,7 +26,7 @@ class AbstractFrameGenerator(abc.ABC):
         with self._make_stream():
             current_frame = -1
 
-            with tqdm(total = self._frame_to_grab.len(), ascii = True, leave = False, disable = not self._progress_bar, smoothing = 0) as pbar:
+            with tqdm(total = self._frame_to_grab.len(), **self._progress_bar_kwargs) as pbar:
                 while True:
                     current_frame += 1
                     to_grab = current_frame in self._frame_to_grab

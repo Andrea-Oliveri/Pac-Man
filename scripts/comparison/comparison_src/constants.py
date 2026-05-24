@@ -58,11 +58,13 @@ class Region:
 
 PacmanStates = IntEnum("PacmanStates", ["RIGHT", "LEFT", "UP", "DOWN", "FULL_CIRCLE", "DEATH"])
 
+_ASSETS_FOLDER = pathlib.Path(__file__).resolve().parent.parent / "assets"
+_IMAGES_FOLDER = _ASSETS_FOLDER / "images"
+REFERENCE_VIDEO_PATH = _ASSETS_FOLDER / "videos/pacman_reference_game.mkv"
+TEMPLATE_LEVEL_START_PATH = _IMAGES_FOLDER / "level_start.png"
+TEMPLATE_LEVEL_END_PATH = _IMAGES_FOLDER / "level_end.png"
 
 PARALLEL_MAX_WORKERS = 12
 
 LEVEL_START_END_DETECTION_THR = 50
 
-_ASSETS_FOLDER = pathlib.Path(__file__).resolve().parent.parent / "assets"
-_IMAGES_FOLDER = _ASSETS_FOLDER / "images"
-TEMPLATE_LEVEL_START_PATH = _IMAGES_FOLDER / "level_start.png"

@@ -1,29 +1,24 @@
 from functools import partial
 from dataclasses import dataclass
 
-import cv2
-import numpy as np
-
+from comparison_src import analyse
+from comparison_src.constants import Region, REFERENCE_VIDEO_PATH
+from comparison_src.image_registration import ImageRegistration
 from comparison_src.wrap_game_engine import GameFrames
 from comparison_src.wrap_videos import Video
-from comparison_src import analyse, utils
 
 
-
-from comparison_src.constants import Region
-
-UNKNOWN_RESULT = object()
-
-@dataclass
+@dataclass(frozen = True, kw_only = True)
 class Results:
-    viewport: Region = UNKNOWN_RESULT
-    maze_region: Region = UNKNOWN_RESULT
-    scale_factors: dict[str: float] = UNKNOWN_RESULT
-
+    viewport: Region
+    maze_region: Region
+    scale_factors: dict[str: (int, float)]
 
 
 
 def _draw_frame(frame):
+    import cv2
+
     frame = cv2.resize(
         frame,
         None,
@@ -35,12 +30,31 @@ def _draw_frame(frame):
     if cv2.waitKey(1) == ord("q"):
         quit()
 
+CACHE_NAME = "persistent_cache.pkl"
+def _persistant_cache_dump(*varnames):
+    import pickle
+    to_dump = {k: globals().get(k) for k in varnames}
+    with open(CACHE_NAME, "wb") as file:
+        pickle.dump(to_dump, file)
 
-def _find_viewport_and_scales(frame_generator_constructor, frames_to_search = 200, frames_step = 15):
+def _persistant_cache_load():
+    import pickle
+    import os
+    if not os.path.isfile(CACHE_NAME):
+        return False
+    with open(CACHE_NAME, "rb") as file:
+        loaded = pickle.load(file)
+    globals().update(loaded)
+    return True
+
+
+
+def _find_viewport_and_scales(frame_generator_constructor, frames_to_search = 200, frames_step = 15, progress_bar = False):
     frame_generator_constructor = partial(
         frame_generator_constructor,
         frames_step = frames_step,
         frames_number = frames_to_search,
+        progress_bar = progress_bar
     )
 
     viewport = analyse.find_viewport(
@@ -60,65 +74,39 @@ def _find_viewport_and_scales(frame_generator_constructor, frames_to_search = 20
     )
 
 
-def _find_levels():
-    # TODO: Need to apply viewport, perhaps also maze cropping for speed.
-    # TODO: add assert that scaled = 1
-    # TODO: whole script will assume no compression comparison video.
-    analyse.find_start_end_levels()
-
-
-
-def _image_registration(img_src, rec_src, img_dst, rec_dst, pad_color):
-    def _get_vertices_x_y(rec):
-        return np.float32([
-            (rec.start.col, rec.start.row),
-            (rec.start.col, rec.stop.row),
-            (rec.stop.col, rec.start.row),
-        ])
-
-    matrix = cv2.getAffineTransform(
-        _get_vertices_x_y(rec_src),
-        _get_vertices_x_y(rec_dst)
-    )
-
-    shrinking_width, shrinking_height, _ = np.sqrt(np.sum(np.pow(matrix, 2), axis = 0)) <= 1
-    interpolation = utils.choose_best_interpolation(shrinking_width, shrinking_height)
-
-    dst_height, dst_width, _ = img_dst.shape
-    img_src = cv2.warpAffine(
-        img_src,
-        matrix,
-        dsize = (dst_width, dst_height),
-        flags = interpolation,
-        borderMode = cv2.BORDER_CONSTANT,
-        borderValue = pad_color
-    )
-
-
-
-    # TODO: go to tweak_params.py and find a technique which allows to keep only real differences.
-    import pickle
-    pickle.dump([img_src, img_dst], open("frames.pkl", "wb"))
-
-
-
-
-
-
-
-
-
-
 if __name__ == "__main__":
 
-    _find_viewport_and_scales = partial(_find_viewport_and_scales, frames_to_search = 15, frames_step = 60)
+    if not _persistant_cache_load():
+        video_results = _find_viewport_and_scales(
+            partial(Video, video_path = REFERENCE_VIDEO_PATH),
+            progress_bar = "Finding viewport and scale of video"
+        )
+        game_results = _find_viewport_and_scales(
+            GameFrames,
+            progress_bar = "Finding viewport and scale of game engine"
+        )
 
+        level_frame_ranges = analyse.find_start_end_levels(
+            Video(
+                video_path = REFERENCE_VIDEO_PATH,
+                viewport = video_results.maze_region,
+                scale_factors = video_results.scale_factors,
+                progress_bar = "Finding start and end of levels in video",
+            )
+        )
 
-    video_path = R".\assets\videos\Pac-Man - Perfect Game 3333360.mp4"
-    video_viewport, video_scale_height, video_scale_width, video_maze_region, video_frame = _find_viewport_and_scales(partial(Video, video_path = video_path))
-    game_viewport, game_scale_height, game_scale_width, game_maze_region, game_frame = _find_viewport_and_scales(GameFrames)
+        image_registration = ImageRegistration().setup(video_results.maze_region, game_results.maze_region)
 
-    _image_registration(video_frame, video_maze_region, game_frame, game_maze_region, (0,0,0))
+        _persistant_cache_dump("video_results", "game_results", "level_frame_ranges", "image_registration")
+
+    # The rest of the script was created assuming a reference video which is a perfect lossless
+    # recording of a Pacman game: no video-encoding artefacts, no horizontal or vertical scaling.
+    # This choice was done for simplicity to handle the frames and identify parameters of algorithms.
+    if video_results.scale_factors["scale_width"] != 1 or video_results.scale_factors["scale_height"] != 1:
+        raise RuntimeError(
+            "The video scaling factors are not exactly 1. Are you sure you are using a pixel-perfect recording?"
+        )
+
 
     quit()
 
@@ -137,4 +125,5 @@ if __name__ == "__main__":
 
         _draw_frame(frame)
 
+    import cv2
     cv2.destroyAllWindows()
