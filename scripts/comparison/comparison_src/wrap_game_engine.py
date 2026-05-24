@@ -146,7 +146,7 @@ class GameFrames(AbstractFrameGenerator):
         self._check_game_attribute()
         yield
 
-    def _get_height_width(self):
+    def _get_original_frame_height_width(self):
         return _WINDOW.height, _WINDOW.width
 
     def _get_fps(self):
