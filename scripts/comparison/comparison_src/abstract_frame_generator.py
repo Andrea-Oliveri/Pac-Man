@@ -20,7 +20,7 @@ class AbstractFrameGenerator(abc.ABC):
         with self._make_stream():
             current_frame = -1
 
-            with tqdm(total = self._frame_to_grab.len(), ascii = True, leave = False, disable = not self._progress_bar) as pbar:
+            with tqdm(total = self._frame_to_grab.len(), ascii = True, leave = False, disable = not self._progress_bar, smoothing = 0) as pbar:
                 while True:
                     current_frame += 1
                     to_grab = current_frame in self._frame_to_grab
