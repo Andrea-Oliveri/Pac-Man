@@ -177,15 +177,8 @@ class GameFrames(AbstractFrameGenerator):
             Moves.LEFT : pyglet.key.LEFT,
             Moves.RIGHT: pyglet.key.RIGHT
         }
-        pacman_state_before = self._get_pacman_state()
         self._game.event_key_pressed(control_map[move], modifiers = None)
-        frame = self._read_frame()
-        pacman_state_after = self._get_pacman_state()
-        return pacman_state_before != pacman_state_after, frame
-
-    def _get_pacman_direction_state(self):
-        return self._game._pacman._direction, self._game._pacman._direction_input
-
+        return self._read_frame()
 
     game = property(lambda self: self._game, _set_game)
 

@@ -111,22 +111,3 @@ if __name__ == "__main__":
 
 
 
-    quit()
-
-
-
-
-
-    game = make_initial_game()
-
-    for _ in range(400): # 400
-        game = game.deepcopy()
-
-        if game.event_update_state() is True:
-            break
-        frame = game.draw()
-
-        _draw_frame(frame)
-
-    import cv2
-    cv2.destroyAllWindows()
