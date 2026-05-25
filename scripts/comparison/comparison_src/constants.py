@@ -60,7 +60,8 @@ PacmanStates = IntEnum("PacmanStates", ["RIGHT", "LEFT", "UP", "DOWN", "FULL_CIR
 
 _ASSETS_FOLDER = pathlib.Path(__file__).resolve().parent.parent / "assets"
 _IMAGES_FOLDER = _ASSETS_FOLDER / "images"
-REFERENCE_VIDEO_PATH = _ASSETS_FOLDER / "videos/pacman_reference_game.mkv"
+_REFERENCE_FOLDER = _ASSETS_FOLDER / "reference"
+REFERENCE_VIDEO_PATH = _REFERENCE_FOLDER / "pacman_reference_game.mkv"
 TEMPLATE_LEVEL_START_PATH = _IMAGES_FOLDER / "level_start.png"
 TEMPLATE_LEVEL_END_PATH = _IMAGES_FOLDER / "level_end.png"
 
