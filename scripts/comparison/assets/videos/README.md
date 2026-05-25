@@ -1,6 +1,6 @@
-## Generating the Reference Gameplay Video
+## Generating the Reference Gameplay Video and Controls Log
 
-Reference videos for the comparison are not provided as part of the repository due to their large size. This README explains how to create them yourself.
+Reference videos and control logs for the comparison are not provided as part of the repository due to their large size. This README explains how to create them yourself.
 
 ### Requirements
 
@@ -63,7 +63,7 @@ or use the `pacman_reference_game.inp` provided in this folder, by copying it to
 Once the `.inp` file has been placed inside the `inp` folder, run the following command from the same directory as `mame.exe`:
 
 ```bash
-mame.exe pacman -playback pacman_reference_game.inp -nothrottle -nosleep -video none -sound none -str 0 -aviwrite pacman_reference_game.avi
+mame.exe pacman -playback pacman_reference_game.inp -nothrottle -nosleep -video none -sound none -str 0 -exit_after_playback -aviwrite pacman_reference_game.avi
 ```
 
 This replays the recorded game deterministically and generates a raw AVI video file. You can find the video inside of the `snap` folder of your MAME installation.
@@ -86,6 +86,14 @@ This converts the raw AVI file into a lossless compressed MKV video, taking up m
 ffmpeg.exe -i pacman_reference_game.avi -ss 00:00:05 -to 03:16:22 -c:v libx265 -x265-params lossless=1 -preset ultrafast -c:a flac pacman_reference_game.mkv
 ```
 
-### 4) Cleanup
-
 After verifying that the .mkv file was generated correctly, the large temporary `.avi` file can safely be deleted.
+
+### 4) Generate the controls log file
+
+With the `.inp` file still inside the `inp` folder, run the following command from the same directory as `mame.exe`:
+
+```bash
+mame.exe pacman -playback pacman_reference_game.inp -nothrottle -nosleep -video none -sound none -exit_after_playback -autoboot_script [...]/log_commands.lua
+```
+
+where `[...]/log_commands.lua` is the path to [log_commands.lua](log_commands.lua) inside of this folder. This will create a file called `command_log.csv` inside the `snap` folder of you MAME installation, the same folder where the `.avi` appeared in Step 2.
