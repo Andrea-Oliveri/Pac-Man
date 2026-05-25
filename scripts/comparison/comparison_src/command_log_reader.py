@@ -1,4 +1,5 @@
 import csv
+from collections import namedtuple
 
 from .constants import Commands
 
@@ -14,18 +15,23 @@ _ACTION_TO_COMMAND = {
     "1 Player Start": None,
 }
 
+_PressRange = namedtuple("_PressRange", ["command", "start", "end"])
+
 
 class CommandLogReader:
     def __init__(self, path):
         self._presses = self._csv_to_presses(path)
 
-    def get_command(self, frame):
-        return self._presses.get(frame, None)
+    def get_command(self, frame_idx):
+        for e in self._presses:
+            if e.start <= frame_idx < e.end:
+                return e.command
+        return None
 
     @staticmethod
     def _csv_to_presses(path):
-        presses = {}
-        not_released = {}
+        presses = []
+        active = {}
         last_frame = -1
 
         with path.open(newline = "") as csvfile:
@@ -54,35 +60,57 @@ class CommandLogReader:
                 if command is None:
                     continue
 
-                # Add presses to a dict, performing sanity checks during parsing.
+                # Add presses to list, performing sanity checks during parsing.
                 if row["Action"] == _PRESSED_ACTION_CSV_STR:
-                    if command in not_released:
+                    if command in active:
                         raise RuntimeError(
                             f"Invalid state: command '{command}' was pressed while already pressed "
                             f"(missing release before frame {frame})."
                         )
-                    elif frame in presses:
-                        raise RuntimeError(
-                            f"Invalid CSV: multiple actions recorded at the same frame {frame}."
-                        )
-                    not_released[command] = frame
-                    presses[frame] = command
+                    active[command] = frame
                 elif row["Action"] == _RELEASED_ACTION_CSV_STR:
-                    if command not in not_released:
+                    if command not in active:
                         raise RuntimeError(
                             f"Invalid release: command '{command}' was released without being pressed "
                             f"(frame {frame})."
                         )
-                    elif not_released[command] == frame:
+
+                    start = active.pop(command)
+
+                    if start == frame:
                         raise RuntimeError(
                             f"Invalid CSV: command '{command}' was released pressed and released in "
                             f"the same frame {frame}."
                         )
-                    not_released.pop(command)
+
+                    presses.append(_PressRange(command = command, start = start, end = frame))
                 else:
                     raise RuntimeError(
                         f"Invalid Action value: '{row['Action']}'. "
                         f"Expected '{_PRESSED_ACTION_CSV_STR}' or '{_RELEASED_ACTION_CSV_STR}'."
                     )
+
+        # Sanity checks: no unclosed presses.
+        if active:
+            raise RuntimeError(
+                f"Unreleased commands at end of file: {list(active.items())}"
+            )
+
+        # Sanity check: no overlaps.
+        presses = sorted(presses, key=lambda e: (e.start, e.end))
+
+        last_end = -1
+        last_cmd = None
+
+        for e in presses:
+            if e.start < last_end:
+                raise RuntimeError(
+                    "Overlapping ranges detected: "
+                    f"'{last_cmd.name}' and '{e.command.name}' overlap "
+                    f"(prev_end={last_end}, next_start={e.start})."
+                )
+
+            last_end = e.end
+            last_cmd = e.command
 
         return presses

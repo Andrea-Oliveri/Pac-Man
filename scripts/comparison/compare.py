@@ -28,8 +28,10 @@ def _draw_frame(frame):
         interpolation=cv2.INTER_NEAREST
     )
     cv2.imshow("", frame)
-    if cv2.waitKey(1) == ord("q"):
+    key = cv2.waitKey(0)
+    if key == ord("q"):
         quit()
+
 
 CACHE_NAME = "persistent_cache.pkl"
 def _persistant_cache_dump(*varnames):
@@ -114,5 +116,45 @@ if __name__ == "__main__":
 
     command_log = CommandLogReader(REFERENCE_COMMAND_LOG_PATH)
 
+    # ---------------------------------------
+    # DEBUG
+    # ---------------------------------------
+    # Verify alignment between level starts and commands (probably best way is to overlay command on frame and execute frame-by-frame).
+    import cv2
 
-    # TODO: verify alignment between level starts and commands (probably best way is to overlay command on frame and execute frame-by-frame).
+    tol = 10
+    for level in level_frame_ranges:
+        iter_start = level["start"] - tol
+        iter_count = level["end"] - level["start"] + 2 * tol
+        iter_step = 1
+
+        frame_idx = iter_start - iter_step
+        for frame in Video(video_path = REFERENCE_VIDEO_PATH, frames_start = iter_start, frames_number = iter_count, frames_step = iter_step):
+            frame_idx += iter_step
+
+            frame = cv2.copyMakeBorder(
+                frame,
+                top=30,
+                bottom=0,
+                left=0,
+                right=0,
+                borderType=cv2.BORDER_CONSTANT,
+                value=[0, 0, 0]
+            )
+
+            frame = cv2.putText(frame, str(frame_idx), (10, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 0), 1)
+
+            if frame_idx == level["start"]:
+                frame = cv2.putText(frame, "Level Start", (100, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+            if frame_idx == level["end"]:
+                frame = cv2.putText(frame, "Level End", (100, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+
+            command = command_log.get_command(frame_idx)
+            if command is not None:
+                frame = cv2.putText(frame, command.name, (180, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+
+            _draw_frame(frame)
+
+
+    # ---------------------------------------
+
