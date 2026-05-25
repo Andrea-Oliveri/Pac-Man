@@ -119,7 +119,6 @@ if __name__ == "__main__":
     # ---------------------------------------
     # DEBUG
     # ---------------------------------------
-    # Verify alignment between level starts and commands (probably best way is to overlay command on frame and execute frame-by-frame).
     import cv2
 
     tol = 10
@@ -154,7 +153,7 @@ if __name__ == "__main__":
                 frame = cv2.putText(frame, command.name, (180, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
 
             _draw_frame(frame)
-
-
     # ---------------------------------------
+
+    # TODO: Find a way to align detected level start with game start (frame perfect)
 
