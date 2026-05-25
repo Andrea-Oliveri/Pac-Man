@@ -75,16 +75,18 @@ This replays the recorded game deterministically and generates a raw AVI video f
 After the AVI file has been generated successfully, run:
 
 ```bash
-ffmpeg.exe -i pacman_reference_game.avi -c:v libx265 -x265-params lossless=1 -preset ultrafast -c:a flac pacman_reference_game.mkv
+ffmpeg.exe -i pacman_reference_game.avi -c:v libx265 -x265-params lossless=1 -preset slow -c:a flac pacman_reference_game.mkv
 ```
 
 This converts the raw AVI file into a lossless compressed MKV video, taking up much less space.
 
-**Note:** you may want to crop the `.avi` file so it starts and ends whenever you want. You can do so by adding `-ss xx:xx:xx -t xx:xx:xx` to the command above. For instance for the provided `.inp` file I reccomend:
+**Note:** you may want to crop the **end** of the `.avi` file. You can do so by adding `-to xx:xx:xx` to the command above. For instance for the provided `.inp` file I reccomend:
 
 ```bash
-ffmpeg.exe -i pacman_reference_game.avi -ss 00:00:05 -to 03:16:22 -c:v libx265 -x265-params lossless=1 -preset ultrafast -c:a flac pacman_reference_game.mkv
+ffmpeg.exe -i pacman_reference_game.avi -to 03:16:22 -c:v libx265 -x265-params lossless=1 -preset slow -c:a flac pacman_reference_game.mkv
 ```
+
+**Attention**: do not crop the start of the video! This will will interfere with the frame counts obtained in the next step! If you must, then you will need to offset those frame times manually.
 
 After verifying that the .mkv file was generated correctly, the large temporary `.avi` file can safely be deleted.
 

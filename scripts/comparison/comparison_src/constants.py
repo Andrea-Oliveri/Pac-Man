@@ -55,13 +55,14 @@ class Region:
         raise TypeError(f"argument 'other' must be of type Position or Region. Got {type(other)}")
 
 
+Commands = IntEnum("Commands", ["UP", "DOWN", "RIGHT", "LEFT"])
 
-PacmanStates = IntEnum("PacmanStates", ["RIGHT", "LEFT", "UP", "DOWN", "FULL_CIRCLE", "DEATH"])
 
 _ASSETS_FOLDER = pathlib.Path(__file__).resolve().parent.parent / "assets"
 _IMAGES_FOLDER = _ASSETS_FOLDER / "images"
 _REFERENCE_FOLDER = _ASSETS_FOLDER / "reference"
 REFERENCE_VIDEO_PATH = _REFERENCE_FOLDER / "pacman_reference_game.mkv"
+REFERENCE_COMMAND_LOG_PATH = _REFERENCE_FOLDER / "command_log.csv"
 TEMPLATE_LEVEL_START_PATH = _IMAGES_FOLDER / "level_start.png"
 TEMPLATE_LEVEL_END_PATH = _IMAGES_FOLDER / "level_end.png"
 

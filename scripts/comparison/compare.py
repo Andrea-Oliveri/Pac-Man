@@ -2,7 +2,8 @@ from functools import partial
 from dataclasses import dataclass
 
 from comparison_src import analyse
-from comparison_src.constants import Region, REFERENCE_VIDEO_PATH
+from comparison_src.command_log_reader import CommandLogReader
+from comparison_src.constants import Region, REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH
 from comparison_src.image_registration import ImageRegistration
 from comparison_src.wrap_game_engine import GameFrames
 from comparison_src.wrap_videos import Video
@@ -109,5 +110,9 @@ if __name__ == "__main__":
             "Mis-matched FPS between video and game engine."
         )
 
+    image_registration = ImageRegistration().setup(video_results.maze_region, game_results.maze_region)
+
+    command_log = CommandLogReader(REFERENCE_COMMAND_LOG_PATH)
 
 
+    # TODO: verify alignment between level starts and commands (probably best way is to overlay command on frame and execute frame-by-frame).

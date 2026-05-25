@@ -4,7 +4,7 @@ local log_file = io.open(log_path, "w")
 if not log_file then
     error("Could not open " .. log_path .. " for writing")
 end
-log_file:write("Frame Number, Command, Action")
+log_file:write("Frame Number,Command,Action\n")
 
 local function log_event(frame_number, field_name, action)
     local line = string.format(

@@ -4,7 +4,6 @@
 import inspect
 from copy import deepcopy as _deepcopy
 from contextlib import contextmanager
-from enum import IntEnum
 
 import pyglet
 pyglet.options.shadow_window = False  # See explaination in pacman.py at repo root.
@@ -13,6 +12,7 @@ import numpy as np
 import cv2
 
 from .abstract_frame_generator import AbstractFrameGenerator
+from .constants import Commands
 
 # -----------------------------------------------------------------
 
@@ -172,10 +172,10 @@ class GameFrames(AbstractFrameGenerator):
 
     def move_and_read_frame(self, move):
         control_map = {
-            Moves.UP   : pyglet.key.UP,
-            Moves.DOWN : pyglet.key.DOWN,
-            Moves.LEFT : pyglet.key.LEFT,
-            Moves.RIGHT: pyglet.key.RIGHT
+            Commands.UP   : pyglet.key.UP,
+            Commands.DOWN : pyglet.key.DOWN,
+            Commands.LEFT : pyglet.key.LEFT,
+            Commands.RIGHT: pyglet.key.RIGHT
         }
         self._game.event_key_pressed(control_map[move], modifiers = None)
         return self._read_frame()
@@ -183,9 +183,7 @@ class GameFrames(AbstractFrameGenerator):
     game = property(lambda self: self._game, _set_game)
 
 
-Moves = IntEnum("Moves", ["UP", "DOWN", "RIGHT", "LEFT"])
 
-
-__all__ = ["GameFrames", "Moves"]
+__all__ = ["GameFrames"]
 
 # -----------------------------------------------------------------
