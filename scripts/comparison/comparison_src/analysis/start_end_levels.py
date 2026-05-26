@@ -50,4 +50,4 @@ def find_start_end_levels(
             level_frame_ranges.append({"start": current_start, "end": idx})
             current_start = None
 
-    return level_frame_ranges
+    return {level: range for level, range in enumerate(level_frame_ranges, start = 1)}

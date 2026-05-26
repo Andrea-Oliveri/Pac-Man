@@ -101,9 +101,8 @@ class Window(pyglet.window.Window):
 
 class Game(_Game):
 
-    def __init__(self, level = 1):
+    def __init__(self):
         super().__init__(Graphics(), Sounds())
-        self._level = level
 
         # Add an attribute storing if a new game update can be done.
         self._can_be_updated = True
@@ -119,6 +118,11 @@ class Game(_Game):
 
         retval = super().event_update_state()
         self._can_be_updated = retval is False
+
+    def reset_to_level_start(self):
+        self._reset_level(new = False)
+
+    level = property(lambda self: self._level)
 
 # -----------------------------------------------------------------
 
@@ -171,14 +175,15 @@ class GameFrames(AbstractFrameGenerator):
         self._game = game
 
     def move_and_read_frame(self, move):
-        control_map = {
-            Commands.UP   : pyglet.key.UP,
-            Commands.DOWN : pyglet.key.DOWN,
-            Commands.LEFT : pyglet.key.LEFT,
-            Commands.RIGHT: pyglet.key.RIGHT
-        }
-        self._game.event_key_pressed(control_map[move], modifiers = None)
-        return self._read_frame()
+        if move is not None:
+            control_map = {
+                Commands.UP   : pyglet.key.UP,
+                Commands.DOWN : pyglet.key.DOWN,
+                Commands.LEFT : pyglet.key.LEFT,
+                Commands.RIGHT: pyglet.key.RIGHT
+            }
+            self._game.event_key_pressed(control_map[move], modifiers = None)
+        return self._read_frame_and_apply_viewport()
 
     game = property(lambda self: self._game, _set_game)
 

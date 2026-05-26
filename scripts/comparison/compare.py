@@ -2,7 +2,7 @@ from functools import partial
 
 from comparison_src import analysis
 from comparison_src.command_log_reader import CommandLogReader
-from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH
+from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH, BACKGROUND_COLOR
 from comparison_src.image_registration import ImageRegistration
 from comparison_src.wrap_game_engine import GameFrames
 from comparison_src.wrap_videos import Video
@@ -40,6 +40,64 @@ def _persistant_cache_load():
         loaded = pickle.load(file)
     globals().update(loaded)
     return True
+
+
+
+
+
+def _compare_level(
+        video_generator_constructor,
+        game_frames_generator,
+        level,
+        level_frame_ranges,
+        image_registration,
+        command_log
+    ):
+    # Sanity checks.
+    if level not in level_frame_ranges:
+        raise RuntimeError(f"level {level} is missing from detected frame ranges.")
+    if game_frames_generator.game.level != level:
+        raise RuntimeError(
+            f"{type(game_frames_generator).__name__} contains "
+            f"{type(game_frames_generator.game).__name__} "
+            f"with incorrect level: {game_frames_generator.game.level}. "
+            f"Expected {level}."
+        )
+    game_frames_generator.game.reset_to_level_start()
+
+    # Build video generator.
+    frame_range = level_frame_ranges[level]
+    frame_range = range(frame_range["start"], frame_range["end"])
+    video = video_generator_constructor(
+        frames_start = frame_range.start,
+        frames_number = len(frame_range)
+    )
+
+    # Compare frame-by-frame.
+    for frame_idx, video_frame in zip(frame_range, video):
+        success, game_frame = game_frames_generator.move_and_read_frame(
+            command_log.get_command(frame_idx)
+        )
+        if not success:
+            raise RuntimeError("Game terminated before video recording was over.")
+
+        video_frame = image_registration.registration(video_frame)
+
+
+
+        import numpy as np
+        mask = ((game_frame == video_frame).all(axis = -1) * 255).astype(np.uint8)
+        mask = np.stack([mask] * 3, axis = -1)
+        all = np.concatenate([game_frame, video_frame, mask], axis = 1)
+        _draw_frame(all)
+
+
+
+
+
+
+
+
 
 
 
@@ -90,9 +148,24 @@ if __name__ == "__main__":
             "Mis-matched FPS between video and game engine."
         )
 
-    image_registration = ImageRegistration().setup(video_results.maze_region, game_results.maze_region)
+    image_registration = ImageRegistration(video_results.maze_region, game_results.maze_region, game_results.viewport.width, game_results.viewport.height, BACKGROUND_COLOR)
 
     command_log = CommandLogReader(REFERENCE_COMMAND_LOG_PATH)
+
+    _compare_level(
+        partial(
+            Video,
+            video_path = REFERENCE_VIDEO_PATH
+        ),
+        GameFrames(
+            viewport = game_results.viewport
+        ),
+        1,
+        level_frame_ranges,
+        image_registration,
+        command_log
+    )
+
 
     # ---------------------------------------
     # DEBUG
@@ -100,7 +173,7 @@ if __name__ == "__main__":
     import cv2
 
     tol = 10
-    for level in level_frame_ranges:
+    for level in level_frame_ranges.values():
         iter_start = level["start"] - tol
         iter_count = level["end"] - level["start"] + 2 * tol
         iter_step = 1

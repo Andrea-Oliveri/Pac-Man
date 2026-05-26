@@ -3,7 +3,6 @@ import abc
 from tqdm import tqdm
 
 from .constants import Region, Position
-from .utils import resize_image
 
 
 class AbstractFrameGenerator(abc.ABC):
@@ -18,7 +17,6 @@ class AbstractFrameGenerator(abc.ABC):
             desc = progress_bar if isinstance(progress_bar, str) else None
         )
         self._viewport = None
-        self._scale_factors = None
         self._set_viewport(viewport)
 
     def __iter__(self):
@@ -31,7 +29,7 @@ class AbstractFrameGenerator(abc.ABC):
                     to_grab = current_frame in self._frame_to_grab
 
                     if to_grab:
-                        grabbed, frame = self._read_frame()
+                        grabbed, frame = self._read_frame_and_apply_viewport()
                     else:
                         grabbed = self._grab_frame()
 
@@ -43,11 +41,6 @@ class AbstractFrameGenerator(abc.ABC):
                         continue
 
                     pbar.update()
-                    if self._viewport is not None:
-                        frame = frame[self._viewport.start.row:self._viewport.stop.row, self._viewport.start.col:self._viewport.stop.col]
-                    if self._scale_factors is not None:
-                        frame = resize_image(frame, **self._scale_factors)
-
                     yield frame
 
     def _set_viewport(self, viewport):
@@ -62,6 +55,12 @@ class AbstractFrameGenerator(abc.ABC):
         if viewport not in frame_region:
             raise RuntimeError(f"viewport falls outside of frame: viewport={viewport} and frame={frame_region}")
         self._viewport = viewport
+
+    def _read_frame_and_apply_viewport(self):
+        grabbed, frame = self._read_frame()
+        if grabbed and self._viewport is not None:
+            frame = frame[self._viewport.start.row:self._viewport.stop.row, self._viewport.start.col:self._viewport.stop.col]
+        return grabbed, frame
 
     @abc.abstractmethod
     def _make_stream(self):
