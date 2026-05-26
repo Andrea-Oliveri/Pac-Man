@@ -722,6 +722,7 @@ UpdatableUIElements = IntFlag('UpdatableUIElements', ['PACMAN', 'GHOSTS', 'MAZE'
 # Colors of different writable texts.
 UI_DEFAULT_TEXT_COLOR        = FontColors.WHITE
 UI_PLAYER_ONE_TEXT_COLOR     = FontColors.CYAN
+UI_HIGH_SCORE_TEXT_COLOR     = FontColors.LAVANDER
 UI_READY_TEXT_COLOR          = FontColors.YELLOW
 UI_GAME_OVER_TEXT_COLOR      = FontColors.RED
 UI_GAME_COMPLETED_TEXT_COLOR = FontColors.LAVANDER

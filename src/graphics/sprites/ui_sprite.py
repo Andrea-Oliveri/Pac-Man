@@ -11,6 +11,7 @@ from src.constants import (LIVES_SPRITE_TEX_REGION,
                            UI_MAX_FRUIT_ICON_NUMBER,
                            UI_MAX_SCORE_NUM_DIGITS,
                            UI_DEFAULT_TEXT_COLOR,
+                           UI_HIGH_SCORE_TEXT_COLOR,
                            UI_PLAYER_ONE_TEXT_COLOR,
                            UI_READY_TEXT_COLOR,
                            UI_GAME_OVER_TEXT_COLOR,
@@ -64,14 +65,14 @@ class UiSprite(AbstractSprite):
 
     def _draw_score_texts(self, score, high_score):
         # Print text on top of screen.
-        self._print(*LAYOUT_HIGH_SCORE_TEXT_COORDS, UI_DEFAULT_TEXT_COLOR, 'HIGH SCORE')
+        self._print(*LAYOUT_HIGH_SCORE_TEXT_COORDS, UI_HIGH_SCORE_TEXT_COLOR, 'HIGH SCORE')
         if (self._flash_counter_1up // TEXT_1UP_FLASH_ANIMATION_PERIOD_FRAMES) % 2:
             self._print(*LAYOUT_1UP_TEXT_COORDS, UI_DEFAULT_TEXT_COLOR, '1UP')
-        
+
         # Print score and high score numbers.
         high_score = (''   if high_score == 0 else str(high_score)).rjust(UI_MAX_SCORE_NUM_DIGITS, ' ')[-UI_MAX_SCORE_NUM_DIGITS:]
         score      = ('00' if score      == 0 else str(score))     .rjust(UI_MAX_SCORE_NUM_DIGITS, ' ')[-UI_MAX_SCORE_NUM_DIGITS:]
-        
+
         self._print(*LAYOUT_HIGH_SCORE_NUMBER_COORDS, UI_DEFAULT_TEXT_COLOR, high_score)
         self._print(*LAYOUT_SCORE_NUMBER_COORDS     , UI_DEFAULT_TEXT_COLOR, score)
 
