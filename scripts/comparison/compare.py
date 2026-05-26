@@ -93,9 +93,9 @@ if __name__ == "__main__":
             Video(
                 video_path = REFERENCE_VIDEO_PATH,
                 viewport = video_results.maze_region,
-                scale_factors = video_results.scale_factors,
                 progress_bar = "Finding start and end of levels in video",
-            )
+            ),
+            video_results.scale_factors
         )
 
         _persistant_cache_dump("video_results", "game_results", "level_frame_ranges")
@@ -106,6 +106,10 @@ if __name__ == "__main__":
     if video_results.scale_factors["scale_width"] != 1 or video_results.scale_factors["scale_height"] != 1:
         raise RuntimeError(
             "The video scaling factors are not exactly 1. Are you sure you are using a pixel-perfect recording?"
+        )
+    if game_results.scale_factors["scale_width"] != 1 or game_results.scale_factors["scale_height"] != 1:
+        raise RuntimeError(
+            "The game scaling factors are not exactly 1."
         )
     if Video(video_path = REFERENCE_VIDEO_PATH)._get_fps() != GameFrames()._get_fps():
         raise RuntimeError(

@@ -72,15 +72,14 @@ def find_scale_and_maze_region(frames_generator, scale_pixels_trial_range = 20, 
     return scale_height, scale_width, maze_region
 
 
-def find_start_end_levels(frames_generator, template_level_start_path = TEMPLATE_LEVEL_START_PATH, template_level_end_path = TEMPLATE_LEVEL_END_PATH, level_start_end_detection_thr = LEVEL_START_END_DETECTION_THR):
+def find_start_end_levels(frames_generator, scale_factors, template_level_start_path = TEMPLATE_LEVEL_START_PATH, template_level_end_path = TEMPLATE_LEVEL_END_PATH, level_start_end_detection_thr = LEVEL_START_END_DETECTION_THR):
     # Load templates for level start and level end. Must not have any alpha channel because if it does template match considers transparency in match.
-    template_level_start = utils.load_image(template_level_start_path, transparency = False)
-    template_level_end   = utils.load_image(template_level_end_path  , transparency = False)
+    template_level_start = utils.load_image(template_level_start_path, transparency = False, resize_kwargs = scale_factors)
+    template_level_end   = utils.load_image(template_level_end_path  , transparency = False, resize_kwargs = scale_factors)
 
     # Confirm frames_generator has an active viewport and scaling since otherwise the below algorithm will be wrong.
-    for attr_name in "viewport", "scale_factors":
-        if getattr(frames_generator, attr_name) is None:
-            raise RuntimeError(f"Provided frames_generator does not have an active {attr_name}.")
+    if frames_generator.viewport is None:
+        raise RuntimeError(f"Provided frames_generator does not have an active viewport.")
 
     # Search level start and end in each frame of the video.
     results = _match_template_whole_video(frames_generator, [template_level_start, template_level_end])

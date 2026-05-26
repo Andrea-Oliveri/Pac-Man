@@ -8,7 +8,7 @@ from .utils import resize_image
 
 class AbstractFrameGenerator(abc.ABC):
 
-    def __init__(self, frames_start = 0, frames_step = 1, frames_number = None, viewport = None, scale_factors = None, progress_bar = False):
+    def __init__(self, frames_start = 0, frames_step = 1, frames_number = None, viewport = None, progress_bar = False):
         self._frame_to_grab = _FramesToGrab(frames_start, frames_step, frames_number, self._get_frames_count())
         self._progress_bar_kwargs = dict(
             ascii = True,
@@ -20,7 +20,6 @@ class AbstractFrameGenerator(abc.ABC):
         self._viewport = None
         self._scale_factors = None
         self._set_viewport(viewport)
-        self._set_scale_factors(scale_factors)
 
     def __iter__(self):
         with self._make_stream():
@@ -64,15 +63,6 @@ class AbstractFrameGenerator(abc.ABC):
             raise RuntimeError(f"viewport falls outside of frame: viewport={viewport} and frame={frame_region}")
         self._viewport = viewport
 
-    def _set_scale_factors(self, scale_factors):
-        dict_keys = {"scale_width", "scale_height"}
-        if scale_factors is None:
-            self._scale_factors = None
-            return
-        elif not isinstance(scale_factors, dict) or scale_factors.keys() != dict_keys or any(not isinstance(e, (int, float)) for e in scale_factors.values()):
-            raise ValueError("scale_factors is expected to be a dictionary of form dict({}=number, {}=number). Instead got {}.".format(*dict_keys, scale_factors))
-        self._scale_factors = scale_factors
-
     @abc.abstractmethod
     def _make_stream(self):
         raise NotImplementedError
@@ -98,7 +88,6 @@ class AbstractFrameGenerator(abc.ABC):
         raise NotImplementedError
 
     viewport = property(lambda self: self._viewport, _set_viewport)
-    scale_factors = property(lambda self: self._scale_factors, _set_scale_factors)
 
 
 class _FramesToGrab:
