@@ -68,6 +68,13 @@ TEMPLATE_LEVEL_END_PATH = _IMAGES_FOLDER / "level_end.png"
 
 PARALLEL_MAX_WORKERS = 12
 
-LEVEL_START_END_DETECTION_THR = 50
+VIEWPORT_SCALE_SEARCH_FRAMES_TO_SEARCH = 200
+VIEWPORT_SCALE_SEARCH_FRAMES_STEP = 15
 
-SEARCH_ROLLING_DEPTH = 5
+SCALE_PIXELS_TRIAL_RANGE = 20
+
+# For a pixel-perfect video recording, we expect a perfect match in maze region with template at start of level.
+# At end of level, however, we have Pacman somewhere random in the maze. Hence we need to be more tolerant.
+_LEVEL_START_END_DETECTION_THR_FROM_MIN = 10
+LEVEL_START_DETECTION_THR = 0 + _LEVEL_START_END_DETECTION_THR_FROM_MIN
+LEVEL_END_DETECTION_THR = 20 + _LEVEL_START_END_DETECTION_THR_FROM_MIN

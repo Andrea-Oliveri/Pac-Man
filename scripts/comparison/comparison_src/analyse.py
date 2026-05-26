@@ -1,15 +1,78 @@
 import multiprocessing
 import signal
 import itertools
+from dataclasses import dataclass
+from functools import partial
 
 import cv2
 import numpy as np
 
-from .constants import Position, MatchResults, Region, PARALLEL_MAX_WORKERS, LEVEL_START_END_DETECTION_THR, TEMPLATE_LEVEL_START_PATH, TEMPLATE_LEVEL_END_PATH
+from .constants import Position, MatchResults, Region, VIEWPORT_SCALE_SEARCH_FRAMES_TO_SEARCH, VIEWPORT_SCALE_SEARCH_FRAMES_STEP, PARALLEL_MAX_WORKERS, SCALE_PIXELS_TRIAL_RANGE, LEVEL_START_DETECTION_THR, LEVEL_END_DETECTION_THR, TEMPLATE_LEVEL_START_PATH, TEMPLATE_LEVEL_END_PATH
 from . import utils
 
 
-def find_viewport(frames_generator, black_value_thr = 5):
+@dataclass(frozen = True, kw_only = True)
+class _ViewportScalesResults:
+    viewport: Region
+    maze_region: Region
+    scale_factors: dict[str: int | float]
+
+
+def find_viewport_and_scales(frame_generator_constructor, frames_to_search = VIEWPORT_SCALE_SEARCH_FRAMES_TO_SEARCH, frames_step = VIEWPORT_SCALE_SEARCH_FRAMES_STEP, progress_bar = False):
+    frame_generator_constructor = partial(
+        frame_generator_constructor,
+        frames_step = frames_step,
+        frames_number = frames_to_search,
+        progress_bar = progress_bar
+    )
+
+    viewport = _find_viewport(
+        frame_generator_constructor()
+    )
+
+    scale_height, scale_width, maze_region = _find_scale_and_maze_region(
+        frame_generator_constructor(
+            viewport = viewport
+        )
+    )
+
+    return _ViewportScalesResults(
+        viewport = viewport,
+        maze_region = maze_region,
+        scale_factors = {"scale_height": scale_height, "scale_width": scale_width}
+    )
+
+
+def find_start_end_levels(frames_generator, scale_factors, template_level_start_path = TEMPLATE_LEVEL_START_PATH, template_level_end_path = TEMPLATE_LEVEL_END_PATH, level_start_detection_thr = LEVEL_START_DETECTION_THR, level_end_detection_thr = LEVEL_END_DETECTION_THR):
+    # Load templates for level start and level end. Must not have any alpha channel because if it does template match considers transparency in match.
+    template_level_start = utils.load_image(template_level_start_path, transparency = False, resize_kwargs = scale_factors)
+    template_level_end   = utils.load_image(template_level_end_path  , transparency = False, resize_kwargs = scale_factors)
+
+    # Confirm frames_generator has an active viewport and scaling since otherwise the below algorithm will be wrong.
+    if frames_generator.viewport is None:
+        raise RuntimeError(f"Provided frames_generator does not have an active viewport.")
+
+    # Search level start and end in each frame of the video.
+    results = _match_template_whole_video(frames_generator, [template_level_start, template_level_end])
+
+    # Find detection edges to identify when level starts and ends.
+    level_frame_ranges = []
+    current_start = None
+
+    for idx, (res_level_start, res_level_end) in enumerate(results):
+        start_detected = res_level_start.score <= level_start_detection_thr
+        end_detected   = res_level_end  .score <= level_end_detection_thr
+
+        if current_start is None and start_detected:
+            current_start = idx
+        elif current_start is not None and (end_detected or idx == len(results) - 1):
+            level_frame_ranges.append({"start": current_start, "end": idx})
+            current_start = None
+
+    return level_frame_ranges
+
+
+def _find_viewport(frames_generator, black_value_thr = 5):
     # Estimate the drawable screen portion from the frames.
     viewport_start = Position(row = +float("inf"), col = +float("inf"))
     viewport_stop  = Position(row = -float("inf"), col = -float("inf"))
@@ -29,7 +92,7 @@ def find_viewport(frames_generator, black_value_thr = 5):
     return Region(start = viewport_start, stop = viewport_stop)
 
 
-def find_scale_and_maze_region(frames_generator, scale_pixels_trial_range = 20, successful_match_thr = LEVEL_START_END_DETECTION_THR):
+def _find_scale_and_maze_region(frames_generator, scale_pixels_trial_range = SCALE_PIXELS_TRIAL_RANGE):
     # Load template_level_start. Must not have any alpha channel because if it does template match considers transparency in match.
     template_level_start = utils.load_image(TEMPLATE_LEVEL_START_PATH, transparency = False)
     template_height, template_width, _ = template_level_start.shape
@@ -66,39 +129,10 @@ def find_scale_and_maze_region(frames_generator, scale_pixels_trial_range = 20, 
                          width  = best_scaled_width)
 
     # Sanity check.
-    if best_result["score"] > successful_match_thr:
-        raise RuntimeError(f"Could not find scale of frames_generator using template provided. Best score was {best_result["score"]} which is worse than required {successful_match_thr}.")
+    if best_result["score"] > LEVEL_START_DETECTION_THR:
+        raise RuntimeError(f"Could not find scale of frames_generator using template provided. Best score was {best_result["score"]} which is worse than required {LEVEL_START_DETECTION_THR}.")
 
     return scale_height, scale_width, maze_region
-
-
-def find_start_end_levels(frames_generator, scale_factors, template_level_start_path = TEMPLATE_LEVEL_START_PATH, template_level_end_path = TEMPLATE_LEVEL_END_PATH, level_start_end_detection_thr = LEVEL_START_END_DETECTION_THR):
-    # Load templates for level start and level end. Must not have any alpha channel because if it does template match considers transparency in match.
-    template_level_start = utils.load_image(template_level_start_path, transparency = False, resize_kwargs = scale_factors)
-    template_level_end   = utils.load_image(template_level_end_path  , transparency = False, resize_kwargs = scale_factors)
-
-    # Confirm frames_generator has an active viewport and scaling since otherwise the below algorithm will be wrong.
-    if frames_generator.viewport is None:
-        raise RuntimeError(f"Provided frames_generator does not have an active viewport.")
-
-    # Search level start and end in each frame of the video.
-    results = _match_template_whole_video(frames_generator, [template_level_start, template_level_end])
-
-    # Find detection edges to identify when level starts and ends.
-    level_frame_ranges = []
-    current_start = None
-
-    for idx, (res_level_start, res_level_end) in enumerate(results):
-        start_detected = res_level_start.score <= level_start_end_detection_thr
-        end_detected   = res_level_end  .score <= level_start_end_detection_thr
-
-        if current_start is None and start_detected:
-            current_start = idx
-        elif current_start is not None and (end_detected or idx == len(results) - 1):
-            level_frame_ranges.append({"start": current_start, "end": idx})
-            current_start = None
-
-    return level_frame_ranges
 
 
 def _match_template_whole_video(frames_generator, sprites, batch_max_bytes = 1024**3):
