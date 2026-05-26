@@ -25,7 +25,7 @@ import sys
 _GAME_ROOT_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), '../../..'))
 sys.path.insert(0, _GAME_ROOT_DIR)
 
-from src.constants import GAME_ORIGINAL_FPS, BACKGROUND_COLOR, LAYOUT_N_COLS_TILES, LAYOUT_N_ROWS_TILES, LAYOUT_PX_PER_UNIT_LENGHT
+from src.constants import GAME_ORIGINAL_FPS, BACKGROUND_COLOR, LAYOUT_N_COLS_TILES, LAYOUT_N_ROWS_TILES, LAYOUT_PX_PER_UNIT_LENGHT, BACKGROUND_COLOR
 from src.activities.game import Game as _Game
 from src.graphics import Graphics
 from src.sounds import Sounds
@@ -177,10 +177,10 @@ class GameFrames(AbstractFrameGenerator):
     def move_and_read_frame(self, move):
         if move is not None:
             control_map = {
-                Commands.UP   : pyglet.key.UP,
-                Commands.DOWN : pyglet.key.DOWN,
-                Commands.LEFT : pyglet.key.LEFT,
-                Commands.RIGHT: pyglet.key.RIGHT
+                Commands.UP   : pyglet.window.key.UP,
+                Commands.DOWN : pyglet.window.key.DOWN,
+                Commands.LEFT : pyglet.window.key.LEFT,
+                Commands.RIGHT: pyglet.window.key.RIGHT
             }
             self._game.event_key_pressed(control_map[move], modifiers = None)
         return self._read_frame_and_apply_viewport()

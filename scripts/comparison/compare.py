@@ -2,9 +2,9 @@ from functools import partial
 
 from comparison_src import analysis
 from comparison_src.command_log_reader import CommandLogReader
-from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH, BACKGROUND_COLOR
+from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH
 from comparison_src.image_registration import ImageRegistration
-from comparison_src.wrap_game_engine import GameFrames
+from comparison_src.wrap_game_engine import GameFrames, BACKGROUND_COLOR
 from comparison_src.wrap_videos import Video
 
 
@@ -86,10 +86,21 @@ def _compare_level(
 
 
         import numpy as np
-        mask = ((game_frame == video_frame).all(axis = -1) * 255).astype(np.uint8)
+        mask = ((game_frame != video_frame).any(axis = -1) * 255).astype(np.uint8)
         mask = np.stack([mask] * 3, axis = -1)
-        all = np.concatenate([game_frame, video_frame, mask], axis = 1)
+
+        avg_diff = np.abs(game_frame.astype(np.int16) - video_frame).max(axis = -1)
+        avg_diff = np.stack([avg_diff] * 3, axis = -1).astype(np.uint8)
+
+        merged = [(game_frame > 5).any(axis = -1), (video_frame > 5).any(axis = -1)]
+        merged.insert(0, np.zeros_like(merged[0]))
+        merged = np.stack(merged, axis = -1)
+        merged = (merged * 255).astype(np.uint8)
+
+        all = np.concatenate([game_frame, video_frame, mask, avg_diff, merged], axis = 1)
         _draw_frame(all)
+
+
 
 
 
