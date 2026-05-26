@@ -10,7 +10,7 @@ from ..constants import (
 
 
 def find_start_end_levels(
-        frames_generator,
+        frame_generator_constructor,
         scale_factors,
         template_level_start_path = TEMPLATE_LEVEL_START_PATH,
         template_level_end_path = TEMPLATE_LEVEL_END_PATH,
@@ -30,14 +30,9 @@ def find_start_end_levels(
         resize_kwargs = scale_factors
     )
 
-    # Confirm frames_generator has an active viewport and scaling since otherwise the
-    # below algorithm will be wrong.
-    if frames_generator.viewport is None:
-        raise RuntimeError(f"Provided frames_generator does not have an active viewport.")
-
     # Search level start and end in each frame of the video.
     results = match_template_whole_video(
-        frames_generator,
+        frame_generator_constructor(),
         [template_level_start, template_level_end]
     )
 
@@ -56,4 +51,3 @@ def find_start_end_levels(
             current_start = None
 
     return level_frame_ranges
-

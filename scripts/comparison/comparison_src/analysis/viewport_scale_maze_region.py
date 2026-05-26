@@ -16,7 +16,7 @@ from ..constants import (
 )
 
 
-@dataclass(frozen = True, kw_only = True)
+@dataclass(slots = True, frozen = True, kw_only = True)
 class ViewportScalesResults:
     viewport: Region
     maze_region: Region
@@ -27,13 +27,11 @@ def find_viewport_and_scales(
         frame_generator_constructor,
         frames_to_search = VIEWPORT_SCALE_SEARCH_FRAMES_TO_SEARCH,
         frames_step = VIEWPORT_SCALE_SEARCH_FRAMES_STEP,
-        progress_bar = False
     ):
     frame_generator_constructor = partial(
         frame_generator_constructor,
         frames_step = frames_step,
         frames_number = frames_to_search,
-        progress_bar = progress_bar
     )
 
     viewport = _find_viewport(

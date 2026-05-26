@@ -49,17 +49,23 @@ if __name__ == "__main__":
 
     if not _persistant_cache_load():
         video_results = analysis.find_viewport_and_scales(
-            partial(Video, video_path = REFERENCE_VIDEO_PATH),
-            progress_bar = "Finding viewport and scale of video"
+            partial(
+                Video,
+                video_path = REFERENCE_VIDEO_PATH,
+                progress_bar = "Finding viewport and scale of video"
+            )
         )
 
         game_results = analysis.find_viewport_and_scales(
-            GameFrames,
-            progress_bar = "Finding viewport and scale of game engine"
+            partial(
+                GameFrames,
+                progress_bar = "Finding viewport and scale of game engine"
+            )
         )
 
         level_frame_ranges = analysis.find_start_end_levels(
-            Video(
+            partial(
+                Video,
                 video_path = REFERENCE_VIDEO_PATH,
                 viewport = video_results.maze_region,
                 progress_bar = "Finding start and end of levels in video",
