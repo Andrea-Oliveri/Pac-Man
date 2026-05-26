@@ -15,14 +15,6 @@ class Position:
 
 
 @dataclass(slots = True, frozen = True)
-class MatchResults:
-    pos: Position
-    score: float
-
-MatchResults.NO_MATCH = MatchResults(pos = None, score = float('inf'))
-
-
-@dataclass(slots = True, frozen = True)
 class Region:
     start: Position
     stop: Position

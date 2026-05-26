@@ -32,4 +32,4 @@ python compare.py
 ## Important note:
 The majority of this script assume a reference video which is a perfect lossless recording of a Pacman game: no video-encoding artefacts, no horizontal or vertical scaling. This allows to simplify algorithms, identification of algorithm parameters and speed up the scipt in general.
 
-The methods in [comparison_src/analyse.py](comparison_src/analyse.py) were originally created to overcome this limitation and allow the use any video. They could, therefore, be used in a pipeline without the aforementioned limitation. This would require adjusting their default parameters which, as of right now, are more optimized for speed than robustness to artefacts.
+The methods in [comparison_src/analyse.py](comparison_src/analyse.py) were originally created to overcome this limitation and allow the use any video. They could, therefore, be used in a pipeline without the aforementioned limitation. This would however likely require adjustments to their default parameters.

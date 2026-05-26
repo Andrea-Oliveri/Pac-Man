@@ -1,6 +1,6 @@
 from functools import partial
 
-from comparison_src import analyse
+from comparison_src import analysis
 from comparison_src.command_log_reader import CommandLogReader
 from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH
 from comparison_src.image_registration import ImageRegistration
@@ -24,7 +24,22 @@ def _draw_frame(frame):
     if key == ord("q"):
         quit()
 
+CACHE_NAME = "persistent_cache.pkl"
+def _persistant_cache_dump(*varnames):
+    import pickle
+    to_dump = {k: globals().get(k) for k in varnames}
+    with open(CACHE_NAME, "wb") as file:
+        pickle.dump(to_dump, file)
 
+def _persistant_cache_load():
+    import pickle
+    import os
+    if not os.path.isfile(CACHE_NAME):
+        return False
+    with open(CACHE_NAME, "rb") as file:
+        loaded = pickle.load(file)
+    globals().update(loaded)
+    return True
 
 
 
@@ -32,24 +47,28 @@ def _draw_frame(frame):
 
 if __name__ == "__main__":
 
-    video_results = analyse.find_viewport_and_scales(
-        partial(Video, video_path = REFERENCE_VIDEO_PATH),
-        progress_bar = "Finding viewport and scale of video"
-    )
+    if not _persistant_cache_load():
+        video_results = analysis.find_viewport_and_scales(
+            partial(Video, video_path = REFERENCE_VIDEO_PATH),
+            progress_bar = "Finding viewport and scale of video"
+        )
 
-    game_results = analyse.find_viewport_and_scales(
-        GameFrames,
-        progress_bar = "Finding viewport and scale of game engine"
-    )
+        game_results = analysis.find_viewport_and_scales(
+            GameFrames,
+            progress_bar = "Finding viewport and scale of game engine"
+        )
 
-    level_frame_ranges = analyse.find_start_end_levels(
-        Video(
-            video_path = REFERENCE_VIDEO_PATH,
-            viewport = video_results.maze_region,
-            progress_bar = "Finding start and end of levels in video",
-        ),
-        video_results.scale_factors
-    )
+        level_frame_ranges = analysis.find_start_end_levels(
+            Video(
+                video_path = REFERENCE_VIDEO_PATH,
+                viewport = video_results.maze_region,
+                progress_bar = "Finding start and end of levels in video",
+            ),
+            video_results.scale_factors
+        )
+
+        _persistant_cache_dump("video_results", "game_results", "level_frame_ranges")
+
 
     # Sanity checks for the rest of the script.
     if video_results.scale_factors["scale_width"] != 1 or video_results.scale_factors["scale_height"] != 1:
@@ -64,7 +83,6 @@ if __name__ == "__main__":
         raise RuntimeError(
             "Mis-matched FPS between video and game engine."
         )
-
 
     image_registration = ImageRegistration().setup(video_results.maze_region, game_results.maze_region)
 
