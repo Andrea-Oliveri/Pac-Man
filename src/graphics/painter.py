@@ -4,9 +4,8 @@ import array
 
 import pyglet
 
-
 from src.graphics import utils
-from src.constants import (GRAPHICS_ATLAS_PATH, 
+from src.constants import (GRAPHICS_ATLAS_PATH,
                            SHADERS_VERT_PATH,
                            SHADERS_GEOM_PATH,
                            SHADERS_FRAG_PATH,
@@ -15,11 +14,6 @@ from src.constants import (GRAPHICS_ATLAS_PATH,
                            LAYOUT_N_ROWS_TILES,
                            LAYOUT_N_COLS_TILES,
                            LAYOUT_PX_PER_UNIT_LENGHT)
-
-
-
-
-
 
 
 class Painter:
@@ -39,7 +33,6 @@ class Painter:
         self._create_shader()
         self._allocate_vertex_list()
         self.set_texture()
-        
 
     def _create_shader(self):
         shaders = []
@@ -52,18 +45,14 @@ class Painter:
 
             shader = pyglet.graphics.shader.Shader(source, shader_type)
             shaders.append(shader)
-        
-        self._shader_program = pyglet.graphics.shader.ShaderProgram(*shaders)
 
+        self._shader_program = pyglet.graphics.shader.ShaderProgram(*shaders)
 
     @staticmethod
     def _get_projection_matrix():
         # Input vertex coordinates have origin on the top left with x increasing as we go right and y increasing as we go down.
         # Each quad has a width and a height equal to 1.
-
         return pyglet.math.Mat4.orthogonal_projection(0, LAYOUT_N_COLS_TILES, 0, LAYOUT_N_ROWS_TILES, +1, -1)
-    
-
 
     def set_texture(self, image = None):
         if image is None:
@@ -75,8 +64,6 @@ class Painter:
         self._texture_height_px = image.height
 
         self._set_uniforms()
-
-
 
     def _set_uniforms(self):
         self._shader_program.use()
@@ -90,11 +77,9 @@ class Painter:
 
         self._shader_program.stop()
 
-
     def _allocate_vertex_list(self):
         self._vertex_list = self._shader_program.vertex_list(SHADERS_MAX_QUADS, pyglet.gl.GL_POINTS)
         self._reset_attributes_tmp_buffer()
-
 
     def _reset_attributes_tmp_buffer(self):
         nan_list = [+float('inf')] * SHADERS_MAX_QUADS
@@ -102,7 +87,6 @@ class Painter:
         # Initialize local buffers to allow providing entire buffers to Pyglet's ShaderProgram.
         self._attributes_tmp_buffer = {name: array.array('f', nan_list) for name in self._shader_program.attributes.keys()}
         self._attributes_tmp_buffer_idx = 0
-
 
     def add_quad(self, x_pos_center, y_pos_center, x_tex_left_px, y_tex_bottom_px, width_px, height_px, z_coord):
         idx = self._attributes_tmp_buffer_idx
@@ -116,11 +100,9 @@ class Painter:
         self._attributes_tmp_buffer['height_px']      [idx] = height_px
         self._attributes_tmp_buffer['z_coord']        [idx] = z_coord
 
-
     def draw(self):
         # Since we are using both depth testing and transparency, we would need to sort quads from furthest to closest to avoid artefacts.
         # Fortunately, by using only fully transparent or fully opaque pixels, this can be avoided and dealth with in fragment shader.
-        
 
         # Push buffers into ShaderProgram and reset them.
         for name, data in self._attributes_tmp_buffer.items():

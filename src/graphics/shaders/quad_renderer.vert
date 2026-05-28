@@ -28,11 +28,10 @@ void main()
 
     // Convert vertex from pointing to center into pointing to lower-left of quadrilater.
     vec2 pos_bottom_left = new_pos_center - (vec2(width_px, height_px) / px_per_unit_lenght) / 2;
-    
 
     // Send attributes to geometry shader.
     gl_Position = vec4(pos_bottom_left, z_coord, 1.0);
-    
+
     vs_out.x_tex_left_px   = x_tex_left_px;
     vs_out.y_tex_bottom_px = y_tex_bottom_px;
     vs_out.width_px        = width_px;

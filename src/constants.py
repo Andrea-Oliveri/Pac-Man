@@ -75,7 +75,6 @@ WARP_TUNNEL_COL_RIGHT = 23
 # Number of pellets in initial maze state.
 MAZE_START_NUM_PELLET = sum(elem in (MazeTiles.PELLET, MazeTiles.POWER_PELLET) for elem in MAZE_START_TILES)
 
-
 # --------------------------------------------------------------------
 
 
@@ -117,7 +116,6 @@ def CRUISE_ELROY_PELLETS_THR(level):
 # --------------------------------------------------------------------
 
 
-
 # --------------------------------------------------------------------
 # Constants related to speed of Pac-Man and Ghosts.
 # --------------------------------------------------------------------
@@ -157,7 +155,6 @@ def GHOSTS_SPEED(level, fright, in_warp_tunnel, going_to_house, in_or_exiting_ho
         multiplier = 0.50 if in_warp_tunnel else 0.60 if fright else 1.00 if cruise_elroy == CruiseElroyLevel.FIRST else 1.05 if cruise_elroy == CruiseElroyLevel.SECOND else 0.95
 
     return multiplier * REFERENCE_SPEED
-
 
 # --------------------------------------------------------------------
 
@@ -204,7 +201,6 @@ LEVEL_STATES_DURATION = {LevelStates.FIRST_WELCOME         : 130,
                          LevelStates.PAUSE_BEFORE_COMPLETED: 120}
 
 # --------------------------------------------------------------------
-
 
 
 # --------------------------------------------------------------------
@@ -287,7 +283,6 @@ def FRUIT_OF_LEVEL(level):
     return Fruits.KEY
 
 # --------------------------------------------------------------------
-
 
 
 # --------------------------------------------------------------------
@@ -396,7 +391,6 @@ DOT_GLOBAL_COUNTER_LIMIT = {Ghost.PINKY: 7, Ghost.INKY: 17, Ghost.CLYDE: 32}
 # Threshold for timer counting how long since last dot eaten to force one ghost out.
 DOTS_NOT_EATEN_TIMER_THR = lambda level: (4 if level < 5 else 3) * GAME_ORIGINAL_FPS
 
-
 # --------------------------------------------------------------------
 
 
@@ -436,6 +430,7 @@ LEVEL_WITH_INTERMISSIONS = {2 : RecordingsType.INTERMISSION_1,
 
 # --------------------------------------------------------------------
 
+
 # --------------------------------------------------------------------
 # Constants related to the game completed screen.
 # --------------------------------------------------------------------
@@ -458,8 +453,6 @@ GAME_COMPLETED_REWARD_INCREMENT_PERIOD_FRAMES = 1
 # --------------------------------------------------------------------
 
 
-
-
 # --------------------------------------------------------------------
 # Constants related to the action score sprites.
 # --------------------------------------------------------------------
@@ -469,8 +462,6 @@ SCORE_FRUIT_VISIBLE_DURATION_FRAMES = 120
 SCORE_GHOST_EATEN_DURATION_FRAMES   = LEVEL_STATES_DURATION[LevelStates.PAUSE_AFTER_EATING]
 
 # --------------------------------------------------------------------
-
-
 
 
 # --------------------------------------------------------------------
@@ -679,28 +670,7 @@ Z_COORD_SCORE_GHOST_EAT = 0.1
 Z_COORD_PACMAN          = 0.0
 Z_COORD_RECORDING       = -0.1
 
-
 # --------------------------------------------------------------------
-
-
-# --------------------------------------------------------------------
-# Constants related to the graphics shaders.
-# --------------------------------------------------------------------
-
-# Path of the source files.
-SHADERS_VERT_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.vert')
-SHADERS_GEOM_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.geom')
-SHADERS_FRAG_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.frag')
-
-# Padding to use when calculating texture coordinates to mitigate the lines-between tiles bug which is caused by the lack of tile margins in the texture atlas.
-SHADERS_TEX_PADDING = 1 / 4096
-
-# Pre-defining max number of quads that can be drawn in order to allocate sufficiently large buffer in GPU.
-SHADERS_MAX_QUADS = 1000
-
-
-# --------------------------------------------------------------------
-
 
 
 # --------------------------------------------------------------------
@@ -720,15 +690,13 @@ DynamicUIElements = IntFlag('DynamicUIElements', ['PACMAN', 'GHOSTS', 'FRUIT', '
 UpdatableUIElements = IntFlag('UpdatableUIElements', ['PACMAN', 'GHOSTS', 'MAZE', 'UI', 'SCORE'])
 
 # Colors of different writable texts.
-UI_DEFAULT_TEXT_COLOR        = FontColors.WHITE
+UI_DEFAULT_TEXT_COLOR        = FontColors.LAVANDER
 UI_PLAYER_ONE_TEXT_COLOR     = FontColors.CYAN
-UI_HIGH_SCORE_TEXT_COLOR     = FontColors.LAVANDER
 UI_READY_TEXT_COLOR          = FontColors.YELLOW
 UI_GAME_OVER_TEXT_COLOR      = FontColors.RED
 UI_GAME_COMPLETED_TEXT_COLOR = FontColors.LAVANDER
 
 # --------------------------------------------------------------------
-
 
 
 # --------------------------------------------------------------------
@@ -761,11 +729,27 @@ LAYOUT_GAME_COMPLETED_TEXT      = ( 2.5, 12.0)
 # --------------------------------------------------------------------
 
 
+# --------------------------------------------------------------------
+# Constants related to the graphics shaders.
+# --------------------------------------------------------------------
+
+# Path of the source files.
+SHADERS_VERT_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.vert')
+SHADERS_GEOM_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.geom')
+SHADERS_FRAG_PATH = os.path.join(_SHADERS_DIR_PATH, 'quad_renderer.frag')
+
+# Padding to use when calculating texture coordinates to mitigate the lines-between tiles bug which is caused by the lack of tile margins in the texture atlas.
+SHADERS_TEX_PADDING = 1 / 4096
+
+# Pre-defining max number of quads that can be drawn in order to allocate sufficiently large buffer in GPU.
+SHADERS_MAX_QUADS = LAYOUT_N_ROWS_TILES * LAYOUT_N_COLS_TILES
+
+# --------------------------------------------------------------------
+
 
 # --------------------------------------------------------------------
 # Constants related to sound effects.
 # --------------------------------------------------------------------
-
 
 # Enum defining which sound effects are available.
 SoundEffects = IntEnum('SoundEffects', ['MUNCH_1', 'MUNCH_2',
@@ -805,6 +789,5 @@ SOUND_EFFECTS_PATHS = {SoundEffects.MUNCH_1           : os.path.join(_SOUNDS_DIR
 
 # Thresholds at whioch the sirens change, in number of pellets remaining.
 THR_PELLETS_SIREN_SOUNDS = ((SoundEffects.SIREN_5, 16), (SoundEffects.SIREN_4, 32), (SoundEffects.SIREN_3, 64), (SoundEffects.SIREN_2, 128), (SoundEffects.SIREN_1, float('inf')))
-
 
 # --------------------------------------------------------------------

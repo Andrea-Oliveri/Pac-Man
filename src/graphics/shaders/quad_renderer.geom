@@ -1,6 +1,6 @@
 #version 330 core
-                 
-   
+
+
 uniform int width_whole_tex_px;
 uniform int height_whole_tex_px;
 uniform float tex_padding;
@@ -22,6 +22,7 @@ out vec2 tex_coord;
 layout (points) in;
 layout (triangle_strip, max_vertices = 4) out;
 
+
 void main() {
     float x_tex_left_norm   = float(gs_in[0].x_tex_left_px)   / width_whole_tex_px  + tex_padding;
     float y_tex_bottom_norm = float(gs_in[0].y_tex_bottom_px) / height_whole_tex_px + tex_padding;
@@ -39,7 +40,6 @@ void main() {
     gl_Position = projection * (gl_in[0].gl_Position + vec4(width_lenghts, 0.0, 0.0, 0.0));
     tex_coord = vec2(x_tex_left_norm + width_norm, y_tex_bottom_norm);
     EmitVertex();
-
 
     // Top left vertex of quadrilateral.
     gl_Position = projection * (gl_in[0].gl_Position + vec4(0.0, height_lenghts, 0.0, 0.0));
