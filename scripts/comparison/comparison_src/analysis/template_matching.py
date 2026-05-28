@@ -15,10 +15,11 @@ class MatchResults:
     score: float
 
 
-def match_template_whole_video(frames_generator, sprites, batch_max_bytes = 1024**3):
-    def _get_batch_size(frame, sprites, masks, batch_max_bytes):
+def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 2):
+    def _get_batch_size(frame, sprites, masks, batch_max_gigabytes):
         arrays_iter = [frame, *sprites, *masks]
         bytes_per_iter = sum(e.nbytes for e in arrays_iter if e is not None)
+        batch_max_bytes = batch_max_gigabytes * 1024**3
         return max(batch_max_bytes // bytes_per_iter, 1)
 
     def _check_all_args(frame, sprites, masks):
@@ -73,7 +74,7 @@ def match_template_whole_video(frames_generator, sprites, batch_max_bytes = 1024
 
     iterator = zip(frames_generator, itertools.repeat(sprites), itertools.repeat(masks))
     first_iter_args = next(iterator)
-    batch_size = _get_batch_size(*first_iter_args, batch_max_bytes)
+    batch_size = _get_batch_size(*first_iter_args, batch_max_gigabytes)
     iterator = itertools.chain([first_iter_args], iterator)
 
     _check_all_args(*first_iter_args)

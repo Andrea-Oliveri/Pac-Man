@@ -4,7 +4,7 @@ from comparison_src import analysis
 from comparison_src.command_log_reader import CommandLogReader
 from comparison_src.constants import REFERENCE_VIDEO_PATH, REFERENCE_COMMAND_LOG_PATH
 from comparison_src.image_registration import ImageRegistration
-from comparison_src.wrap_game_engine import GameFrames, BACKGROUND_COLOR
+from comparison_src.wrap_game_engine import GameFrames
 from comparison_src.wrap_videos import Video
 
 
@@ -65,8 +65,15 @@ def _compare_level(
         )
     game_frames_generator.game.reset_to_level_start()
 
+    # If first level, we want to start a bit before because we want to include the first
+    # welcome screen in comparison.
+    frame_range = dict(level_frame_ranges[level])
+    if level == 1:
+        frame_range["start"] -= GameFrames.get_first_welcome_frames_duration()
+        if frame_range["start"] < 0:
+            raise RuntimeError("Reference video does not include full first welcome section.")
+
     # Build video generator.
-    frame_range = level_frame_ranges[level]
     frame_range = range(frame_range["start"], frame_range["end"])
     video = video_generator_constructor(
         frames_start = frame_range.start,
@@ -86,8 +93,6 @@ def _compare_level(
 
 
         import numpy as np
-        mask = ((game_frame != video_frame).any(axis = -1) * 255).astype(np.uint8)
-        mask = np.stack([mask] * 3, axis = -1)
 
         avg_diff = np.abs(game_frame.astype(np.int16) - video_frame).max(axis = -1)
         avg_diff = np.stack([avg_diff] * 3, axis = -1).astype(np.uint8)
@@ -97,7 +102,7 @@ def _compare_level(
         merged = np.stack(merged, axis = -1)
         merged = (merged * 255).astype(np.uint8)
 
-        all = np.concatenate([game_frame, video_frame, mask, avg_diff, merged], axis = 1)
+        all = np.concatenate([game_frame, video_frame, avg_diff, merged], axis = 1)
         _draw_frame(all)
 
 
@@ -144,7 +149,6 @@ if __name__ == "__main__":
 
         _persistant_cache_dump("video_results", "game_results", "level_frame_ranges")
 
-
     # Sanity checks for the rest of the script.
     if video_results.scale_factors["scale_width"] != 1 or video_results.scale_factors["scale_height"] != 1:
         raise RuntimeError(
@@ -159,7 +163,7 @@ if __name__ == "__main__":
             "Mis-matched FPS between video and game engine."
         )
 
-    image_registration = ImageRegistration(video_results.maze_region, game_results.maze_region, game_results.viewport.width, game_results.viewport.height, BACKGROUND_COLOR)
+    image_registration = ImageRegistration(video_results.maze_region, game_results.maze_region, game_results.viewport.width, game_results.viewport.height, GameFrames.get_background_color())
 
     command_log = CommandLogReader(REFERENCE_COMMAND_LOG_PATH)
 
