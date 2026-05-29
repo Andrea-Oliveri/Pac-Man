@@ -93,6 +93,7 @@ def _compare_level(
 
 
         import numpy as np
+        import cv2
 
         avg_diff = np.abs(game_frame.astype(np.int16) - video_frame).max(axis = -1)
         avg_diff = np.stack([avg_diff] * 3, axis = -1).astype(np.uint8)
@@ -103,6 +104,19 @@ def _compare_level(
         merged = (merged * 255).astype(np.uint8)
 
         all = np.concatenate([game_frame, video_frame, avg_diff, merged], axis = 1)
+
+        all = cv2.copyMakeBorder(
+                all,
+                top=30,
+                bottom=0,
+                left=0,
+                right=0,
+                borderType=cv2.BORDER_CONSTANT,
+                value=[0, 0, 0]
+            )
+
+        all = cv2.putText(all, str(frame_idx), (10, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 0), 1)
+
         _draw_frame(all)
 
 
