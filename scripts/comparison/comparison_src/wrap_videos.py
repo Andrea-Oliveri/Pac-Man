@@ -18,13 +18,17 @@ class Video(AbstractFrameGenerator):
             raise RuntimeError("context manager _make_stream is reusable but not reentrant.")
 
         self._stream = cv2.VideoCapture(self._video_path, cv2.CAP_FFMPEG)
+
+        if not self._stream.isOpened():
+            raise RuntimeError(f"video file not found at {self._video_path}")
+
         try:
             yield
         finally:
             self._stream.release()
             self._stream = None
 
-    def _get_height_width(self):
+    def _get_original_frame_height_width(self):
         with self._get_stream_alive() as stream:
             height = int(stream.get(cv2.CAP_PROP_FRAME_HEIGHT))
             width = int(stream.get(cv2.CAP_PROP_FRAME_WIDTH))

@@ -9,22 +9,27 @@ class AbstractFrameGenerator(abc.ABC):
 
     def __init__(self, frames_start = 0, frames_step = 1, frames_number = None, viewport = None, progress_bar = False):
         self._frame_to_grab = _FramesToGrab(frames_start, frames_step, frames_number, self._get_frames_count())
-        self._progress_bar = progress_bar
+        self._progress_bar_kwargs = dict(
+            ascii = True,
+            leave = False,
+            smoothing = 0,
+            disable = not (progress_bar is True or isinstance(progress_bar, str)),
+            desc = progress_bar if isinstance(progress_bar, str) else None
+        )
         self._viewport = None
         self._set_viewport(viewport)
-
 
     def __iter__(self):
         with self._make_stream():
             current_frame = -1
 
-            with tqdm(total = self._frame_to_grab.len(), ascii = True, leave = False, disable = not self._progress_bar) as pbar:
+            with tqdm(total = self._frame_to_grab.len(), **self._progress_bar_kwargs) as pbar:
                 while True:
                     current_frame += 1
                     to_grab = current_frame in self._frame_to_grab
 
                     if to_grab:
-                        grabbed, frame = self._read_frame()
+                        grabbed, frame = self._read_frame_and_apply_viewport()
                     else:
                         grabbed = self._grab_frame()
 
@@ -36,12 +41,10 @@ class AbstractFrameGenerator(abc.ABC):
                         continue
 
                     pbar.update()
-                    if self._viewport is not None:
-                        frame = frame[self._viewport.start.row:self._viewport.stop.row, self._viewport.start.col:self._viewport.stop.col]
                     yield frame
 
     def _set_viewport(self, viewport):
-        height, width = self._get_height_width()
+        height, width = self._get_original_frame_height_width()
         frame_region = Region(start = Position(row = 0, col = 0), height = height, width = width)
 
         if viewport is None:
@@ -53,12 +56,18 @@ class AbstractFrameGenerator(abc.ABC):
             raise RuntimeError(f"viewport falls outside of frame: viewport={viewport} and frame={frame_region}")
         self._viewport = viewport
 
+    def _read_frame_and_apply_viewport(self):
+        grabbed, frame = self._read_frame()
+        if grabbed and self._viewport is not None:
+            frame = frame[self._viewport.start.row:self._viewport.stop.row, self._viewport.start.col:self._viewport.stop.col]
+        return grabbed, frame
+
     @abc.abstractmethod
     def _make_stream(self):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def _get_height_width(self):
+    def _get_original_frame_height_width(self):
         raise NotImplementedError
 
     @abc.abstractmethod

@@ -1,6 +1,7 @@
 # -----------------------------------------------------------------
 # Import standard library and installed packages.
 # -----------------------------------------------------------------
+
 import inspect
 from copy import deepcopy as _deepcopy
 from contextlib import contextmanager
@@ -12,23 +13,26 @@ import numpy as np
 import cv2
 
 from .abstract_frame_generator import AbstractFrameGenerator
+from .constants import Commands
 
 # -----------------------------------------------------------------
+
 
 # -----------------------------------------------------------------
 # Import game objects.
 # -----------------------------------------------------------------
+
 import os
 import sys
 
 _GAME_ROOT_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), '../../..'))
 sys.path.insert(0, _GAME_ROOT_DIR)
 
-from src.constants import GAME_ORIGINAL_FPS, BACKGROUND_COLOR, LAYOUT_N_COLS_TILES, LAYOUT_N_ROWS_TILES, LAYOUT_PX_PER_UNIT_LENGHT
+from src.constants import GAME_ORIGINAL_FPS, BACKGROUND_COLOR, LAYOUT_N_COLS_TILES, LAYOUT_N_ROWS_TILES, LAYOUT_PX_PER_UNIT_LENGHT, LEVEL_STATES_DURATION, LevelStates
 from src.activities.game import Game as _Game
-from src.graphics import Graphics
-from src.sounds import Sounds
-from src.graphics.painter import Painter
+from src.graphics import Graphics as _Graphics
+from src.sounds import Sounds as _Sounds
+from src.graphics.painter import Painter as _Painter
 from src.game_objects.score import _ScoreValues
 
 sys.path.pop(0)
@@ -36,16 +40,18 @@ del _GAME_ROOT_DIR
 
 # -----------------------------------------------------------------
 
+
 # -----------------------------------------------------------------
 # Patch game objects.
 # -----------------------------------------------------------------
-# Patch Sounds class with all methods replaced by no-op.
-for name, _ in inspect.getmembers(Sounds, predicate=inspect.isfunction):
-    setattr(Sounds, name, lambda *args, **kwargs: None)
+
+# Patch _Sounds class with all methods replaced by no-op.
+for name, _ in inspect.getmembers(_Sounds, predicate=inspect.isfunction):
+    setattr(_Sounds, name, lambda *args, **kwargs: None)
 
 # Patch Painter class so that deepcopy actually returns a shallow copy.
 # This is needed because textures and other OpenGL context can't be safely deepcopied.
-Painter.__deepcopy__ = lambda self, memo: self
+_Painter.__deepcopy__ = lambda self, memo: self
 
 # Patch _ScoreValues to not load high-score at start of simulation and not
 # store it at its end.
@@ -53,7 +59,7 @@ _ScoreValues._high_score_load = lambda self: 0
 _ScoreValues._high_score_save = lambda self: None
 
 # Create minimal-implementation Window class to replace the one used in the real game.
-class Window(pyglet.window.Window):
+class _Window(pyglet.window.Window):
     def __init__(self, width, height, background):
         super().__init__(
             width = width,
@@ -66,7 +72,7 @@ class Window(pyglet.window.Window):
         self._buffer = (pyglet.gl.GLubyte * (width * height * 3))()
 
     def draw_frame(self, game):
-        if not isinstance(game, Game):
+        if not isinstance(game, _GameWrapper):
             raise RuntimeError(f"Parameter 'game' must be an instance of class 'Game'. Got {type(game)}")
 
         self.switch_to()
@@ -97,12 +103,10 @@ class Window(pyglet.window.Window):
 
         return frame
 
-
-class Game(_Game):
-
-    def __init__(self, level = 1):
-        super().__init__(Graphics(), Sounds())
-        self._level = level
+# Create game wrapper with convenience methods.
+class _GameWrapper(_Game):
+    def __init__(self):
+        super().__init__(_Graphics(), _Sounds())
 
         # Add an attribute storing if a new game update can be done.
         self._can_be_updated = True
@@ -119,16 +123,26 @@ class Game(_Game):
         retval = super().event_update_state()
         self._can_be_updated = retval is False
 
+    def reset_to_level_start(self):
+        self._reset_level(new = False)
+
+    level = property(lambda self: self._level)
+
 # -----------------------------------------------------------------
+
 
 # -----------------------------------------------------------------
 # Module's private attributes.
 # -----------------------------------------------------------------
-_WINDOW = Window(LAYOUT_N_COLS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
-                 LAYOUT_N_ROWS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
-                 BACKGROUND_COLOR)
+
+_WINDOW = _Window(
+    LAYOUT_N_COLS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
+    LAYOUT_N_ROWS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
+    BACKGROUND_COLOR
+)
 
 # -----------------------------------------------------------------
+
 
 # -----------------------------------------------------------------
 # Module's public interface.
@@ -137,22 +151,22 @@ _WINDOW = Window(LAYOUT_N_COLS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
 class GameFrames(AbstractFrameGenerator):
     def __init__(self, game = None, **kwargs):
         super().__init__(**kwargs)
-
-        # Public attribute: game can be accessed and modified from the exterior.
-        self.game = game if game is not None else Game()
+        self._game = None
+        self._set_game(game if game is not None else _GameWrapper())
 
     @contextmanager
     def _make_stream(self):
-        self._check_game_attribute()
         yield
 
-    def _get_height_width(self):
+    def _get_original_frame_height_width(self):
         return _WINDOW.height, _WINDOW.width
 
-    def _get_fps(self):
+    @staticmethod
+    def _get_fps():
         return GAME_ORIGINAL_FPS
 
-    def _get_frames_count(self):
+    @staticmethod
+    def _get_frames_count():
         return None
 
     def _read_frame(self):
@@ -160,16 +174,38 @@ class GameFrames(AbstractFrameGenerator):
         return success, _WINDOW.draw_frame(self.game)
 
     def _grab_frame(self):
-        self._check_game_attribute()
         try:
             self.game.event_update_state()
         except Exception:
             return False
         return True
 
-    def _check_game_attribute(self):
-        if not isinstance(self.game, Game):
-            raise TypeError(f"self.game must be of type {Game.__name__}. Got: {self.game.__class__.__name__}.")
+    def _set_game(self, game):
+        if not isinstance(game, _GameWrapper):
+            raise TypeError(f"game must be of type {_GameWrapper.__name__}. Got: {self.game.__class__.__name__}.")
+        self._game = game
+
+    def move_and_read_frame(self, move):
+        if move is not None:
+            control_map = {
+                Commands.UP   : pyglet.window.key.UP,
+                Commands.DOWN : pyglet.window.key.DOWN,
+                Commands.LEFT : pyglet.window.key.LEFT,
+                Commands.RIGHT: pyglet.window.key.RIGHT
+            }
+            self._game.event_key_pressed(control_map[move], modifiers = None)
+        return self._read_frame_and_apply_viewport()
+
+    @staticmethod
+    def get_background_color():
+        return BACKGROUND_COLOR
+
+    @staticmethod
+    def get_first_welcome_frames_duration():
+        return LEVEL_STATES_DURATION[LevelStates.FIRST_WELCOME]
+
+
+    game = property(lambda self: self._game, _set_game)
 
 
 __all__ = ["GameFrames"]
