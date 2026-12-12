@@ -64,7 +64,7 @@ class GhostsCoordinator:
         for mode, duration in mode_durations:
             cumtime += duration
 
-            if self._mode_timer <= cumtime:
+            if self._mode_timer < cumtime:
                 self._request_behaviour_to_all(mode)
                 return
 

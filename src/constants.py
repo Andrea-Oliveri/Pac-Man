@@ -247,8 +247,8 @@ FRUIT_SPAWN_THRESHOLDS = (MAZE_START_NUM_PELLET - 70, MAZE_START_NUM_PELLET - 17
 # Coordinates at which fruits appear.
 FRUIT_SPAWN_POSITION = Vector2(x = 14, y = 17.5)
 
-# Time for which fruit is vibible and edible: between 9 and 10 seconds. This variable stores it in frames.
-FRUIT_TIME_ACTIVE_RANGE = (int(9 * GAME_ORIGINAL_FPS), int(10 * GAME_ORIGINAL_FPS))
+# Time for which fruit is vibible and edible: between approximately 9 and 10 seconds. This variable stores the precise range expressed in frames. 
+FRUIT_TIME_ACTIVE_RANGE = (541, 600)
 
 # Duration of fright time (in original game frames) and number of flashes before fright mode ends.
 def FRIGHT_TIME_AND_FLASHES(level):
@@ -257,10 +257,10 @@ def FRIGHT_TIME_AND_FLASHES(level):
     elif level >= 19:
         return 0, 0
 
-    times_secs  = (6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0, 1)
+    times_frames = (360, 300, 240, 180, 120, 300, 120, 120, 60, 300, 120, 60, 60, 180, 60, 60, 0, 60)
     flashes_num = (5, 5, 5, 5, 5, 5, 5, 5, 3, 5, 5, 3, 3, 5, 3, 3, 0, 3)
 
-    return times_secs[level - 1] * GAME_ORIGINAL_FPS, flashes_num[level - 1]
+    return times_frames[level - 1], flashes_num[level - 1]
 
 # Possible fruits in the game.
 Fruits = IntEnum('Fruits', ['CHERRY', 'STRAWBERRY', 'PEACH', 'APPLE', 'GRAPES', 'GALAXIAN', 'BELL', 'KEY'], start = 0)
@@ -338,30 +338,30 @@ def SCATTER_CHASE_ALTERNATIONS(level):
         raise ValueError(f'invalid level value passed to constants.SCATTER_CHASE_ALTERNATIONS: {level}')
 
     elif level == 1:
-        mode_durations = ((GhostBehaviour.SCATTER, 7    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 7    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
+        mode_durations = ((GhostBehaviour.SCATTER, 420),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 420),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 300),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 300),
                           (GhostBehaviour.CHASE  , float('inf')))
     elif level <= 4:
-        mode_durations = ((GhostBehaviour.SCATTER, 7    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 7    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 1033 * GAME_ORIGINAL_FPS),
+        mode_durations = ((GhostBehaviour.SCATTER, 420),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 420),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 300),
+                          (GhostBehaviour.CHASE  , 61994),
                           (GhostBehaviour.SCATTER, 1),
                           (GhostBehaviour.CHASE  , float('inf')))
     else:
-        mode_durations = ((GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 20   * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.SCATTER, 5    * GAME_ORIGINAL_FPS),
-                          (GhostBehaviour.CHASE  , 1037 * GAME_ORIGINAL_FPS),
+        mode_durations = ((GhostBehaviour.SCATTER, 300),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 300),
+                          (GhostBehaviour.CHASE  , 1200),
+                          (GhostBehaviour.SCATTER, 300),
+                          (GhostBehaviour.CHASE  , 62234),
                           (GhostBehaviour.SCATTER, 1),
                           (GhostBehaviour.CHASE  , float('inf')))
 
@@ -394,7 +394,7 @@ def DOT_COUNTER_LIMIT(ghost, level):
 DOT_GLOBAL_COUNTER_LIMIT = {Ghost.PINKY: 7, Ghost.INKY: 17, Ghost.CLYDE: 32}
 
 # Threshold for timer counting how long since last dot eaten to force one ghost out.
-DOTS_NOT_EATEN_TIMER_THR = lambda level: (4 if level < 5 else 3) * GAME_ORIGINAL_FPS
+DOTS_NOT_EATEN_TIMER_THR = lambda level: 240 if level < 5 else 180
 
 
 # --------------------------------------------------------------------
