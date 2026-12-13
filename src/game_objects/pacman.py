@@ -30,6 +30,7 @@ class PacMan(Character):
         self._powered_movement_pattern = MovementPattern(patterns.pacman_powered)
 
         self._direction_input = None
+        self._turn_center = None
 
     def update_begin(self):
         if self._state not in (PacManStates.SPAWNING, PacManStates.DEAD):
@@ -78,6 +79,7 @@ class PacMan(Character):
         # If turn allowed in that direction, do it.
         tile_position = self.tile_position()
         if not maze.tile_is_not_walkable(tile_position + self._direction_input):
+            self._turn_center     = maze.get_tile_center(tile_position)
             self._direction       = self._direction_input
             self._direction_input = None
             return True
@@ -114,11 +116,12 @@ class PacMan(Character):
                 case Vector2.UP   | Vector2.DOWN:
                     coord_to_move = 'x'
 
-            desired_value_coord = int(getattr(self._position, coord_to_move)) + 0.5
+            desired_value_coord = getattr(self._turn_center, coord_to_move)
             offset = desired_value_coord - getattr(self._position, coord_to_move)
 
             if abs(offset) <= distance:
                 setattr(self._position, coord_to_move, desired_value_coord)
+                self._turn_center = None
                 return False, False # Not stuck, not turning anymore.
 
             if offset >= 0:
