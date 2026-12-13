@@ -65,15 +65,19 @@ class Window(pyglet.window.Window):
         self._current_activity.event_key_pressed(symbol, modifiers)
 
         # ------------------------------
-        # DEBUG: slow down pacman
+        # DEBUG: slow down game
         # ------------------------------
         from pyglet.window import key
 
         if symbol == key.SPACE:
-            import src.constants as const
-            if not hasattr(self, '_original_speed'):
-                self._original_speed = float(const.REFERENCE_SPEED)
-            const.REFERENCE_SPEED = self._original_speed if const.REFERENCE_SPEED < self._original_speed else self._original_speed * 0.1
+            global GAME_ORIGINAL_UPDATES_INTERVAL
+            if not hasattr(self, '_original_update_interval'):
+                self._original_update_interval = GAME_ORIGINAL_UPDATES_INTERVAL
+            GAME_ORIGINAL_UPDATES_INTERVAL = (
+                self._original_update_interval
+                if GAME_ORIGINAL_UPDATES_INTERVAL > self._original_update_interval
+                else self._original_update_interval * 10
+            )
 
         # ------------------------------
 
@@ -122,10 +126,8 @@ class Window(pyglet.window.Window):
 
         # Force updates to happen with the same frame-rate as in the original game.
         self._residual_update_interval += dt
-
         while self._residual_update_interval >= GAME_ORIGINAL_UPDATES_INTERVAL:
             self._residual_update_interval -= GAME_ORIGINAL_UPDATES_INTERVAL
-
             self.on_state_update_step()
 
 

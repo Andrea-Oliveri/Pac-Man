@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 
-from enum import IntEnum
-
 from src.directions import Vector2
 from src.game_objects.character import Character
+from src.game_objects.movement import MovementPattern
 
-from src.constants import (GAME_ORIGINAL_UPDATES_INTERVAL,
-                           PACMAN_SPEED,
+from src.constants import (MOVEMENT_PATTERNS,
+                           PIXEL_SIZE,
                            PACMAN_START_POSITION,
+                           PACMAN_SPAWN_PENALTY,
                            PacManStates,
                            PACMAN_PELLET_PENALTIES)
 
@@ -17,45 +17,55 @@ from src.constants import (GAME_ORIGINAL_UPDATES_INTERVAL,
 
 class PacMan(Character):
 
-    def __init__(self):
+    def __init__(self, level):
         super().__init__(position  = PACMAN_START_POSITION,
                          direction = Vector2.LEFT)
 
         self._old_position = self._position
-        self._state     = PacManStates.SPAWNING
-        self._penalty   = 0
+        self._state = PacManStates.SPAWNING
+        self._penalty = PACMAN_SPAWN_PENALTY
+        
+        patterns = MOVEMENT_PATTERNS(level)
+        self._normal_movement_pattern = MovementPattern(patterns.pacman_normal)
+        self._powered_movement_pattern = MovementPattern(patterns.pacman_powered)
 
         self._direction_input = None
 
-    def update(self, level, fright, maze):
+    def update_begin(self):
+        if self._state not in (PacManStates.SPAWNING, PacManStates.DEAD):
+            self._old_position = self._position
 
+
+    def update_movement(self, fright, maze):
+
+        # Ignore any request to change direction.
         if self._state in (PacManStates.SPAWNING, PacManStates.DEAD):
-            # Ignore any request to change direction.
             self._direction_input = None
-
-            # Do nothing.
             return
 
-        elif self._state in (PacManStates.MOVING, PacManStates.STUCK, PacManStates.TURNING):
-            # Pac-Man is not allowed to change direction if he is already turning.
-            if self._state != PacManStates.TURNING:
-                # Try to change direction.
-                turning = self._update_direction(maze)
+        # Apply penalty if any.
+        if self._penalty:
+            self._penalty -= 1
+            return
 
-                # Update state based on if Pac-Man turns or not.
-                if turning:
-                    self._state = PacManStates.TURNING
-            
-            # Try to move.
-            is_stuck, turning = self._update_position(level, fright, maze)
+        # Check if pattern allows movement.
+        pattern = self._powered_movement_pattern if fright else self._normal_movement_pattern
+        if not pattern.step():
+            return
 
-            # Update state based on if Pac-Man stuck or not, only if not still turning.
-            if not turning:
-                if is_stuck:
-                    self._state = PacManStates.STUCK
-                else:
-                    self._state = PacManStates.MOVING
-            
+        # Pac-Man is not allowed to change direction if he is already turning.
+        if self._state != PacManStates.TURNING:
+            # Try to change direction.
+            turning = self._update_direction(maze)
+
+            # Update state based on if Pac-Man turns or not.
+            if turning:
+                self._state = PacManStates.TURNING
+
+        # Try to move.
+        is_stuck, turning = self._update_position(maze)
+        if not turning:
+            self._state = PacManStates.STUCK if is_stuck else PacManStates.MOVING
 
     def _update_direction(self, maze):
         # Note that reversing direction is allowed in Pac-Man.
@@ -66,20 +76,20 @@ class PacMan(Character):
             return False
 
         # If turn allowed in that direction, do it.
-        if not maze.tile_is_not_walkable(self._position + self._direction_input):
+        tile_position = self.tile_position()
+        if not maze.tile_is_not_walkable(tile_position + self._direction_input):
             self._direction       = self._direction_input
             self._direction_input = None
             return True
 
         # If turn will be allowed soon (one-cell forwards), allow anticipating it.
-        if maze.tile_is_not_walkable(self._position + self._direction + self._direction_input):
+        if maze.tile_is_not_walkable(tile_position + self._direction + self._direction_input):
             self._direction_input = None
 
         return False
 
-
     def add_penalty(self, pellet_type):
-        self._penalty += PACMAN_PELLET_PENALTIES[pellet_type]
+        self._penalty = PACMAN_PELLET_PENALTIES[pellet_type]
 
     def state_become_round(self):
         self._state = PacManStates.SPAWNING
@@ -90,16 +100,8 @@ class PacMan(Character):
     def state_set_death(self):
         self._state = PacManStates.DEAD
 
-    def _update_position(self, level, fright, maze):
-        self._old_position = self._position
-        
-        # Update penalty to movement speed.
-        if self._penalty > 0:
-            self._penalty -= 1
-            return self._state == PacManStates.STUCK, self._state == PacManStates.TURNING # No change in state
-        
-        # Calculate how far Pac-Man has theoretically moved.
-        distance = PACMAN_SPEED(level, fright) * GAME_ORIGINAL_UPDATES_INTERVAL
+    def _update_position(self, maze):
+        distance = PIXEL_SIZE
 
         # When turning, specific movement logic needed to bring Pac-Man back to center of corridor.
         # No collision detection because this was already checked by PacMan._update_direction method.
@@ -127,11 +129,7 @@ class PacMan(Character):
             setattr(self._position, coord_to_move, new_value_coord)
             return False, True # Not stuck, still turning.
 
-        residual_distance = distance
-        is_stuck = False
-        while residual_distance > 0 and not is_stuck:
-            residual_distance, is_stuck, _, _ = super()._update_position_within_tile(residual_distance, maze)
-
+        is_stuck, _, _ = super()._update_position_one_pixel(maze)
         return is_stuck, False # If he wasn't turning, he is not turning due to this function.
 
 

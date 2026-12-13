@@ -11,10 +11,9 @@ from src.directions import Vector2
 
 class Blinky(GhostAbstract):
 
-    def __init__(self, prng):
-        super().__init__(Ghost.BLINKY, prng)
+    def __init__(self, level, prng):
+        super().__init__(Ghost.BLINKY, level, prng)
         self._direction_next      = Vector2.LEFT
-        self._direction_next_next = Vector2.LEFT
 
     def _calculate_personal_target_tile(self, pacman, maze):
         pacman_tile = maze.get_tile_center(pacman.position)
@@ -37,8 +36,8 @@ class Blinky(GhostAbstract):
 
 class Pinky(GhostAbstract):
 
-    def __init__(self, prng):
-        super().__init__(Ghost.PINKY, prng)
+    def __init__(self, level, prng):
+        super().__init__(Ghost.PINKY, level, prng)
 
     def _calculate_personal_target_tile(self, pacman, maze):
         in_front_tile = maze.get_tile_center(pacman.position)
@@ -52,8 +51,8 @@ class Pinky(GhostAbstract):
 
 class Inky(GhostAbstract):
 
-    def __init__(self, prng, blinky):
-        super().__init__(Ghost.INKY, prng)
+    def __init__(self, level, prng, blinky):
+        super().__init__(Ghost.INKY, level, prng)
         self._blinky = blinky
 
 
@@ -64,7 +63,7 @@ class Inky(GhostAbstract):
         if pacman.direction == Vector2.UP:
             in_front_tile += Vector2.LEFT * 2
 
-        blinky_tile = maze.get_tile_center(self._blinky.position)
+        blinky_tile = self._blinky.logic_tile()
 
         target_tile = 2 * in_front_tile - blinky_tile
 
@@ -73,16 +72,16 @@ class Inky(GhostAbstract):
 
 class Clyde(GhostAbstract):
 
-    def __init__(self, prng):
-        super().__init__(Ghost.CLYDE, prng)
+    def __init__(self, level, prng):
+        super().__init__(Ghost.CLYDE, level, prng)
 
 
     def _calculate_personal_target_tile(self, pacman, maze):
-        distance_squared = Vector2.distance_squared(self._position, pacman.position)
+        pacman_tile = maze.get_tile_center(pacman.tile_position())
+        clyde_tile = self._position + self._direction
+        distance_squared = Vector2.distance_squared(clyde_tile, pacman_tile)
 
-        # If distance from Pac-Man is larger than 8 tiles.
-        if distance_squared > 64:
-            pacman_tile = maze.get_tile_center(pacman.position)
+        if distance_squared >= 64:
             return pacman_tile
 
         return self._scatter_mode_target_tile

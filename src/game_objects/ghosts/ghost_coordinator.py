@@ -17,9 +17,9 @@ from src.constants import (Ghost,
 # New instance is created at each level.
 class GhostsCoordinator:
 
-    def __init__(self):
+    def __init__(self, level):
         self._died_this_level = False
-        self._reset_level(level_start = True)
+        self._reset_level(level, level_start = True)
 
         # Variables needed to decide when ghosts leave house.
         self._dot_counter_ghosts = [0 for _ in Ghost]
@@ -27,7 +27,7 @@ class GhostsCoordinator:
         self._dot_counter_global_enable = False
 
 
-    def _reset_level(self, level_start):
+    def _reset_level(self, level, level_start):
         if not level_start:
             self._died_this_level = True
 
@@ -35,10 +35,12 @@ class GhostsCoordinator:
         self._prng = PRNG()
 
         self._time_since_dot_eaten = 0
+        self._house_move = False
 
         # Instanciate ghosts.
-        blinky = Blinky(self._prng)
-        self._ghosts = (blinky, Pinky(self._prng), Inky(self._prng, blinky), Clyde(self._prng))
+        blinky = Blinky(level, self._prng)
+        self._ghosts = (blinky, Pinky(level, self._prng),
+                        Inky(level, self._prng, blinky), Clyde(level, self._prng))
 
 
     def __iter__(self):
@@ -70,46 +72,52 @@ class GhostsCoordinator:
 
         raise RuntimeError('Reached end of GhostCoordinator._update_mode without finding a behaviour for current timer')
 
-    def update(self, level, fright, maze, pacman, update_only_transparent):
-        if not update_only_transparent:
-            self._update_movement_mode(level, fright)
-            self._time_since_dot_eaten += 1
+    def update_begin(self, level):
+        self._time_since_dot_eaten += 1
+        self._check_leave_house(level)
 
-            # Check if ghost needs to leave house.
-            self._check_leave_house(level)
 
-        # Update all ghosts.
+    def update_movement(self, level, maze, pacman, update_only_transparent = False):
         clyde_in_house = self._ghosts[Ghost.CLYDE].is_in_house
         for ghost in self._ghosts:
             if update_only_transparent and (not ghost.transparent or ghost.was_just_eaten):
                 continue
+            ghost.update(level, maze, pacman, clyde_in_house, self._died_this_level,
+                         house_only = False)
 
-            ghost.update(level, fright, maze, pacman, clyde_in_house, self._died_this_level)
+
+    def update_end(self, level, fright, maze, pacman):
+        if self._house_move:
+            clyde_in_house = self._ghosts[Ghost.CLYDE].is_in_house
+            for ghost in self._ghosts:
+                ghost.update(level, maze, pacman, clyde_in_house, self._died_this_level,
+                             house_only = True)
+        self._house_move = not self._house_move
+        self._update_movement_mode(level, fright)
 
 
-    def notify_pellet_eaten(self):
+    def notify_pellet_eaten(self, level):
         self._time_since_dot_eaten = 0
 
         if self._dot_counter_global_enable:
             self._dot_counter_global += 1
-            return
-
-        for name in Ghost.PINKY, Ghost.INKY, Ghost.CLYDE:
-            ghost = self._ghosts[name]
-
-            if ghost.is_in_house:
-                self._dot_counter_ghosts[name] += 1
-                return
+        else:
+            for name in Ghost.PINKY, Ghost.INKY, Ghost.CLYDE:
+                ghost = self._ghosts[name]
+                if ghost.is_in_house:
+                    self._dot_counter_ghosts[name] += 1
+                    break
+        self._check_leave_house(level)
 
 
     def check_collision(self, maze, pacman):
-        pacman_tile = maze.get_tile_center(pacman.position)
+        pacman_tile = maze.get_tile_center(pacman.tile_position())
 
         life_lost = False
         any_eaten = False
         collision_position = None
         for ghost in self._ghosts:
-            ghost_tile = maze.get_tile_center(ghost.position)
+            ghost_tile = maze.get_tile_center(ghost.tile_position())
 
             if pacman_tile != ghost_tile:
                 continue
@@ -135,8 +143,11 @@ class GhostsCoordinator:
         if fright_duration <= 0:
             self._clear_fright_from_all()
 
-    def notify_life_lost(self):
-        self._reset_level(level_start = False)
+    def notify_fright_off(self):
+        self._clear_fright_from_all()
+
+    def notify_life_lost(self, level):
+        self._reset_level(level, level_start = False)
 
         self._dot_counter_global = 0
         self._dot_counter_global_enable = True

@@ -88,8 +88,12 @@ PacManStates = IntEnum('PacManStates', ['SPAWNING', 'MOVING', 'STUCK', 'TURNING'
 # Coordinates of tile where Pac-Man starts the game.
 PACMAN_START_POSITION = Vector2(14, 23.5)
 
-# One-frame penalty when eating pellet, 3 frames penalty when eating power pellet (in original game frame-rate).
-PACMAN_PELLET_PENALTIES = {MazeTiles.PELLET: 1, MazeTiles.POWER_PELLET: 3}
+# Every time Pac-Man spawns, it has a one movement attempt penalty.
+PACMAN_SPAWN_PENALTY = 1
+
+# One movement attempt penalty when eating pellet, 3 when eating power pellet.
+# A pellet can be eaten between the two movement attempts in a frame.
+PACMAN_PELLET_PENALTIES = {MazeTiles.PELLET: 2, MazeTiles.POWER_PELLET: 7}
 
 # --------------------------------------------------------------------
 
@@ -117,44 +121,77 @@ def CRUISE_ELROY_PELLETS_THR(level):
 
 
 # --------------------------------------------------------------------
-# Constants related to speed of Pac-Man and Ghosts.
+# Constants related to pixel movement of Pac-Man and Ghosts.
 # --------------------------------------------------------------------
 
-# Maximum Pac-Man move speed in tiles per second.
-REFERENCE_SPEED = 75.75757625 / 8
+# The game attempts to move the characters by 1 pixel 2 times per frame.
+# How often this attempt succeeds (and hence their speed) is determined by a 32-bit movement pattern.
+PIXEL_SIZE = 1 / 8
+MOVEMENT_CALLS_PER_FRAME = 2
 
-# Function returning the Pac-Man speed depending on the current level and if fright is on.
-def PACMAN_SPEED(level, fright):
-    multiplier = None
+# Below are the are the game's rotating 32-bit movement patterns.
+# Each attempt, bit 15 is read and movement occurs if it is a 1. Then pattern is rotated left one bit.
+MOVEMENT_PATTERN_BIT_INDEX = 15
+_MovementPatterns = namedtuple('MovementPatterns', [
+    'pacman_normal', 'pacman_powered', 'ghost_normal', 
+    'ghost_elroy1', 'ghost_elroy2', 'ghost_fright', 'ghost_tunnel',
+])
+_MOVEMENT_PATTERNS = [
+    _MovementPatterns(
+        pacman_normal  = 0b01010101010101010101010101010101,
+        pacman_powered = 0b01101010110101010110101011010101,
+        ghost_normal   = 0b01010101010101010010101010101010,
+        ghost_elroy1   = 0b01010101010101010101010101010101,
+        ghost_elroy2   = 0b11010101010101010110101010101010,
+        ghost_fright   = 0b00100100100100100010010010010010,
+        ghost_tunnel   = 0b00100010001000100010001000100010,
+    ),
+    _MovementPatterns(
+        pacman_normal  = 0b01101010110101010110101011010101,
+        pacman_powered = 0b10110101101011010101101011010110,
+        ghost_normal   = 0b11010101010101010110101010101010,
+        ghost_elroy1   = 0b01101010110101010110101011010101,
+        ghost_elroy2   = 0b10110101101011010101101011010110,
+        ghost_fright   = 0b01001001001001010010010010010010,
+        ghost_tunnel   = 0b10010001001000100010010001001000,
+    ),
+    _MovementPatterns(
+        pacman_normal  = 0b01101101011011010110110101101101,
+        pacman_powered = 0b01101101011011010110110101101101,
+        ghost_normal   = 0b10110101101011010101101011010110,
+        ghost_elroy1   = 0b01101101011011010110110101101101,
+        ghost_elroy2   = 0b11011011011011010110110110110110,
+        ghost_fright   = 0b00100101001001010010010100100101,
+        ghost_tunnel   = 0b00100100100100100010010010010010,
+    ),
+    _MovementPatterns(
+        pacman_normal  = 0b01101010110101010110101011010101,
+        pacman_powered = 0b01101010110101010110101011010101,
+        ghost_normal   = 0b10110101101011010101101011010110,
+        ghost_elroy1   = 0b01101101011011010110110101101101,
+        ghost_elroy2   = 0b11011011011011010110110110110110,
+        ghost_fright   = 0b10010001001000100010010001001000,
+        ghost_tunnel   = 0b00100100100100100010010010010010,
+    ),
+]
 
-    if level == 1:
-        multiplier = 0.90 if fright else 0.80
-    elif level <= 4:
-        multiplier = 0.95 if fright else 0.90
-    elif level <= 20:
-        multiplier = 1.00
-    else:
-        multiplier = 0.90
+def MOVEMENT_PATTERNS(level):
+    if level < 1:
+        raise ValueError(f'Invalid level for movement patterns: {level}')
+    return _MOVEMENT_PATTERNS[0 if level == 1 else 1 if level <= 4 else 2 if level <= 20 else 3]
 
-    return multiplier * REFERENCE_SPEED
+# --------------------------------------------------------------------
 
 
-# Function returning the Ghost speed depending on the current level, if fright is on, if ghost is in warp tunnel or in the house.
-def GHOSTS_SPEED(level, fright, in_warp_tunnel, going_to_house, in_or_exiting_house, cruise_elroy):
-    multiplier = None
+# --------------------------------------------------------------------
+# Constants describing the periods of shared clock's wrapping frame counters.
+# --------------------------------------------------------------------
 
-    if going_to_house:
-        multiplier = 1.6
-    elif in_or_exiting_house:
-        multiplier = 0.40
-    elif level == 1:
-        multiplier = 0.40 if in_warp_tunnel else 0.50 if fright else 0.80 if cruise_elroy == CruiseElroyLevel.FIRST else 0.85 if cruise_elroy == CruiseElroyLevel.SECOND else 0.75
-    elif level <= 4:
-        multiplier = 0.45 if in_warp_tunnel else 0.55 if fright else 0.90 if cruise_elroy == CruiseElroyLevel.FIRST else 0.95 if cruise_elroy == CruiseElroyLevel.SECOND else 0.85
-    else:
-        multiplier = 0.50 if in_warp_tunnel else 0.60 if fright else 1.00 if cruise_elroy == CruiseElroyLevel.FIRST else 1.05 if cruise_elroy == CruiseElroyLevel.SECOND else 0.95
+# This counter's phase times ghost-eaten pauses.
+SUBSECOND_CLOCK_FRAMES = 6
 
-    return multiplier * REFERENCE_SPEED
+# This counter's phase times fruit expiration.
+SECOND_CLOCK_FRAMES = 60
 
 # --------------------------------------------------------------------
 
@@ -243,8 +280,9 @@ FRUIT_SPAWN_THRESHOLDS = (MAZE_START_NUM_PELLET - 70, MAZE_START_NUM_PELLET - 17
 # Coordinates at which fruits appear.
 FRUIT_SPAWN_POSITION = Vector2(x = 14, y = 17.5)
 
-# Time for which fruit is vibible and edible: between approximately 9 and 10 seconds. This variable stores the precise range expressed in frames. 
-FRUIT_TIME_ACTIVE_RANGE = (541, 600)
+# The original game schedules fruit removal ten ticks of its shared 60-frame clock ahead.
+# This results in the fruit lasting anywhere between ~9 and 10 frames, depending on phase of the clock during spawn.
+FRUIT_LIFETIME_CLOCK_TICKS = 10
 
 # Duration of fright time (in original game frames) and number of flashes before fright mode ends.
 def FRIGHT_TIME_AND_FLASHES(level):

@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 
-from random import randint
-
 from pyglet.window import key
 
 from src.activities.activity import Activity
@@ -18,7 +16,11 @@ from src.constants import (MazeTiles,
                            EXTRA_LIFE_POINTS_REQUIREMENT,
                            FRUIT_SPAWN_THRESHOLDS,
                            FRUIT_SPAWN_POSITION,
-                           FRUIT_TIME_ACTIVE_RANGE,
+                           FRUIT_LIFETIME_CLOCK_TICKS,
+                           MOVEMENT_CALLS_PER_FRAME,
+                           SUBSECOND_CLOCK_FRAMES,
+                           SECOND_CLOCK_FRAMES,
+                           PIXEL_SIZE,
                            FRIGHT_TIME_AND_FLASHES,
                            LevelStates,
                            LEVEL_STATES_DURATION,
@@ -50,8 +52,9 @@ class Game(Activity):
         self._maze   = None
         self._pacman = None
         self._ghosts = None
-        self._fright_counter = None
-        self._fruit_visible_counter = 0
+        self._fright_ticks = None
+        self._fruit_visible_ticks = 0
+        self._clock_phase = 0
 
         self._set_level_state(LevelStates.FIRST_WELCOME)
         self._sounds.notify_first_welcome()
@@ -67,11 +70,12 @@ class Game(Activity):
         if new:
             self._level  += 1
             self._maze   = Maze()
-            self._ghosts = GhostsCoordinator()
+            self._ghosts = GhostsCoordinator(self._level)
         
-        self._pacman = PacMan()
-        self._fright_counter = 0
-        self._fruit_visible_counter = 0
+        self._pacman = PacMan(self._level)
+        self._fright_ticks = 0
+        self._fruit_visible_ticks = 0
+        self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
         self._graphics.reset_level()
 
 
@@ -94,7 +98,7 @@ class Game(Activity):
             case LevelStates.PLAYING | LevelStates.PAUSE_BEFORE_DEATH | LevelStates.PAUSE_BEFORE_COMPLETED:
                 ui_elements = DynamicUIElements.PACMAN | DynamicUIElements.GHOSTS | DynamicUIElements.FRUIT | DynamicUIElements.ACTION_SCORES
                 
-        if self._fruit_visible_counter <= 0:
+        if self._fruit_visible_ticks <= 0:
             ui_elements &= (~DynamicUIElements.FRUIT)
 
         self._graphics.draw_game(self._maze, self._pacman, self._ghosts, self._score, self._lives, self._level, ui_elements)
@@ -115,14 +119,27 @@ class Game(Activity):
 
     def event_update_state(self):
         """Override of method from Activity class, updating the state of the activity."""
-        
+        self._advance_clock()
+
         # Update level state, without updating graphics.
         match self._level_state:
             case LevelStates.PLAYING:
-                self._update_game_not_graphics()
+                self._check_ghost_collision()
+                if self._level_state == LevelStates.PLAYING:
+                    self._update_game_not_graphics()
 
             case LevelStates.PAUSE_AFTER_EATING:
-                self._ghosts.update(self._level, True, self._maze, self._pacman, update_only_transparent = True)
+                if self._level_state_counter <= 1:
+                    self._set_level_state(LevelStates.PLAYING)
+                    self._ghosts.notify_clear_was_just_eaten()
+                    self._check_ghost_collision()
+                    if self._level_state == LevelStates.PLAYING:
+                        self._movement_attempts = 1
+                        self._update_game_not_graphics()
+                else:
+                    for _ in range(MOVEMENT_CALLS_PER_FRAME):
+                        self._ghosts.update_movement(self._level, self._maze, self._pacman,
+                                                     update_only_transparent = True)
 
         # Update graphics states.
         match self._level_state:
@@ -189,19 +206,11 @@ class Game(Activity):
                 if change_state:
                     return True # Tell Window class we need to change activity.
 
-            case LevelStates.PAUSE_AFTER_EATING:
-                if change_state:
-                    self._set_level_state(LevelStates.PLAYING)
-                    self._ghosts.notify_clear_was_just_eaten()
-
-                    # Test if collision with another ghost happened in the same spot. If so, function will autoatically change _level_state again.
-                    self._calculate_new_game_state()
-
             case LevelStates.PAUSE_BEFORE_DEATH:
                 if change_state:
                     self._set_level_state(LevelStates.DEATH)
                     self._pacman.state_set_death()
-                    self._ghosts.notify_life_lost()
+                    self._ghosts.notify_life_lost(self._level)
                     self._sounds.notify_life_lost()
             
             case LevelStates.PAUSE_BEFORE_COMPLETED:
@@ -210,29 +219,37 @@ class Game(Activity):
                     self._graphics.notify_level_end()
 
         return False
+
+    def _advance_clock(self):
+        self._clock_phase = (self._clock_phase + 1) % SECOND_CLOCK_FRAMES
+        if self._clock_phase == 0 and self._fruit_visible_ticks > 0:
+            self._fruit_visible_ticks -= 1
         
 
 
     def _update_game_not_graphics(self):
-        fright = False
-        if self._fright_counter > 0:
-            self._fright_counter -= 1
-            fright = True
+        is_fright_on = lambda: self._fright_ticks > 0
 
-        if self._fruit_visible_counter > 0:
-            self._fruit_visible_counter -= 1
-
-        self._pacman.update(self._level, fright, self._maze)
-        self._ghosts.update(self._level, fright, self._maze, self._pacman, update_only_transparent = False)
-
-        self._sounds.queue_correct_siren(self._maze.n_pellets_remaining, fright, self._ghosts.any_ghost_retreating)
+        self._ghosts.update_begin(self._level)
+        self._pacman.update_begin()
+        for _ in range(self._movement_attempts):
+            self._pacman.update_movement(is_fright_on(), self._maze)
+            self._check_pellet(self._pacman.position)
+            self._ghosts.update_movement(self._level, self._maze, self._pacman)
+            if is_fright_on():
+                self._fright_ticks -= 1
+                if not is_fright_on():
+                    self._ghosts.notify_fright_off()
+        self._ghosts.update_end(self._level, self._fright_ticks > 0, self._maze, self._pacman)
+        self._sounds.queue_correct_siren(self._maze.n_pellets_remaining, is_fright_on(), self._ghosts.any_ghost_retreating)
+        self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
 
 
     def _calculate_new_game_state(self):
         pacman_new_position = self._pacman.position
 
         # Check if eaten a fruit.
-        if self._fruit_visible_counter:
+        if self._fruit_visible_ticks:
             pacman_old_position = self._pacman.old_position
 
             was_on_fruit = (pacman_old_position.y == pacman_new_position.y == FRUIT_SPAWN_POSITION.y) and \
@@ -241,26 +258,10 @@ class Game(Activity):
             if was_on_fruit:
                 self._fruit_eaten()
 
-        # Check if eaten a pellet.
-        pellet_type = self._maze.eat_check_pellet(pacman_new_position)
-        if pellet_type is not None:
-            self._pellet_eaten(pellet_type)
-
         # End level if completed.
         if self._maze.completed:
             self._set_level_state(LevelStates.PAUSE_BEFORE_COMPLETED)
             self._pacman.state_become_round()
-            self._sounds.stop()
-
-        # Check if collided with any ghosts.
-        life_lost, any_eaten, position = self._ghosts.check_collision(self._maze, self._pacman) 
-        if any_eaten:
-            score = self._score.add_to_score(ScoreActions.EAT_GHOST)
-            self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
-            self._graphics.notify_ghost_eaten(score, position)
-            self._sounds  .notify_ghost_eaten()
-        if life_lost:
-            self._set_level_state(LevelStates.PAUSE_BEFORE_DEATH)
             self._sounds.stop()
 
         # Update lives if score high enough.
@@ -270,26 +271,45 @@ class Game(Activity):
             self._sounds.notify_extra_life()
 
 
+    def _check_ghost_collision(self):
+        life_lost, any_eaten, position = self._ghosts.check_collision(self._maze, self._pacman) 
+        if any_eaten:
+            score = self._score.add_to_score(ScoreActions.EAT_GHOST)
+            self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
+            # The original game counts ten overflows of a shared six-frame clock.
+            # The first overflow may arrive in fewer than six frames.
+            self._level_state_counter += 1 - self._clock_phase % SUBSECOND_CLOCK_FRAMES
+            self._graphics.notify_ghost_eaten(score, position)
+            self._sounds  .notify_ghost_eaten()
+        if life_lost:
+            self._set_level_state(LevelStates.PAUSE_BEFORE_DEATH)
+            self._sounds.stop()
+
+    def _check_pellet(self, position):
+        pellet_type = self._maze.eat_check_pellet(position + Vector2.LEFT * PIXEL_SIZE)
+        if pellet_type is not None:
+            self._pellet_eaten(pellet_type)
+
     def _pellet_eaten(self, pellet_type):
         self._pacman.add_penalty(pellet_type)
-        self._ghosts.notify_pellet_eaten()
+        self._ghosts.notify_pellet_eaten(self._level)
         self._score.add_to_score(ScoreActions.EAT_PELLET if pellet_type == MazeTiles.PELLET else ScoreActions.EAT_POWER_PELLET)
         self._sounds.notify_pellet_eaten()
 
         if pellet_type == MazeTiles.POWER_PELLET:
             fright_duration, fright_flashes = FRIGHT_TIME_AND_FLASHES(self._level)
 
-            self._fright_counter = fright_duration
+            self._fright_ticks = fright_duration * MOVEMENT_CALLS_PER_FRAME
             self._score.notify_fright_on()
             self._ghosts.notify_fright_on(fright_duration)
             self._graphics.notify_fright_on(fright_duration, fright_flashes)
 
         if self._maze.n_pellets_remaining in FRUIT_SPAWN_THRESHOLDS:
-            self._fruit_visible_counter = randint(*FRUIT_TIME_ACTIVE_RANGE)
+            self._fruit_visible_ticks = FRUIT_LIFETIME_CLOCK_TICKS
 
 
     def _fruit_eaten(self):
-        self._fruit_visible_counter = 0
+        self._fruit_visible_ticks = 0
         score = self._score.add_to_score(ScoreActions.EAT_FRUIT, self._level)
         self._graphics.notify_fruit_eaten(score)
         self._sounds  .notify_fruit_eaten()

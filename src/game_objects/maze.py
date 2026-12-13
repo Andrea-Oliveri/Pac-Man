@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from functools import lru_cache
+from math import floor
 
 from src.directions import Vector2
 from src.constants import (MazeTiles,
@@ -43,8 +44,8 @@ class Maze:
     def _index_convert(index):
         if isinstance(index, Vector2):
             # If a Vector2 instance, convert to tile coordinates by dividing tile size.
-            row = int(index.y)
-            col = int(index.x)
+            row = floor(index.y)
+            col = floor(index.x)
         elif isinstance(index, tuple) and len(index) == 2 and all(isinstance(elem, int) for elem in index):
             # If a 2-elements tuple of integers, interpret it as (row, col).
             row, col = index
@@ -60,11 +61,19 @@ class Maze:
         return index, row, col
 
 
+    def tile_is_out_of_bounds(self, index, for_ghost_turn_selection = False):
+        tile_index, _, col = self._index_convert(index)
+        
+        # Turn selection logic also considers the outer-most 1 pixel columns as out of bounds.
+        is_in_outer_col = col == 0 or col == MAZE_TILES_COLS - 1
+        
+        return tile_index is None or (for_ghost_turn_selection and is_in_outer_col)
+
+
     def tile_is_warp_tunnel(self, index):
         """Function that returns True if the tile at desired index is in the warp tunnel."""
         _, row, col = self._index_convert(index)
-
-        return (row == WARP_TUNNEL_ROW) and (col <= WARP_TUNNEL_COL_LEFT or col >= WARP_TUNNEL_COL_RIGHT)
+        return (row == WARP_TUNNEL_ROW and (col <= WARP_TUNNEL_COL_LEFT or col >= WARP_TUNNEL_COL_RIGHT))
 
 
     def tile_is_not_walkable(self, index, collide_with_door = True):

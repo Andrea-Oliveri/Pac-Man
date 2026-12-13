@@ -174,10 +174,10 @@ class GameFrames(AbstractFrameGenerator):
         return success, _WINDOW.draw_frame(self.game)
 
     def _grab_frame(self):
-        try:
-            self.game.event_update_state()
-        except Exception:
+        if not self.game._can_be_updated:
             return False
+
+        self.game.event_update_state()
         return True
 
     def _set_game(self, game):
