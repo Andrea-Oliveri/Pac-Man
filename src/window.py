@@ -28,7 +28,7 @@ class Window(pyglet.window.Window):
 
         icon = pyglet.image.load(WINDOW_ICON_PATH)
         self.set_icon(icon)
-        
+
         # Set background color.
         pyglet.gl.glClearColor(*BACKGROUND_COLOR, 1)
         self._first_time_drawing = True
@@ -44,7 +44,7 @@ class Window(pyglet.window.Window):
         pyglet.clock.schedule_interval(self.on_state_update, GAME_TENTATIVE_UPDATES_INTERVAL)
         self._residual_update_interval = 0
 
-        
+
     def on_resize(self, width, height):
         desired_width  = LAYOUT_N_COLS_TILES * LAYOUT_PX_PER_UNIT_LENGHT
         desired_height = LAYOUT_N_ROWS_TILES * LAYOUT_PX_PER_UNIT_LENGHT
@@ -57,7 +57,7 @@ class Window(pyglet.window.Window):
         pad_y = (height - viewport_height) / 2
 
         self.viewport = (pad_x, pad_y, viewport_width, viewport_height)
-        
+
         return pyglet.event.EVENT_HANDLED   # Don't call the default handler
 
 
@@ -110,7 +110,8 @@ class Window(pyglet.window.Window):
 
         # --------------------------------------
 
-
+    def on_key_release(self, symbol, modifiers):
+        self._current_activity.event_key_released(symbol, modifiers)
 
 
     def on_state_update(self, dt):
@@ -133,7 +134,7 @@ class Window(pyglet.window.Window):
 
 
     def on_state_update_step(self):
-        
+
         retval = self._current_activity.event_update_state()
 
         if retval is False:
@@ -164,12 +165,12 @@ class Window(pyglet.window.Window):
         elif isinstance(self._current_activity, GameCompleted):
             self._current_activity = Menu(self._graphics, self._sounds)
 
-        
+
     def on_draw(self):
         if self._first_time_drawing:
             self.set_visible(True)
             self._first_time_drawing = False
-        
+
         self.clear()
         self._current_activity.event_draw_screen()
 

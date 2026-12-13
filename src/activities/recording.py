@@ -6,11 +6,11 @@ from src.constants import RECORDINGS_DETAILS
 
 
 class Recording(Activity):
-    
+
     def __init__(self, graphics, sounds, which):
         """Constructor for the class Recording."""
         super().__init__(graphics, sounds)
-        
+
         details = RECORDINGS_DETAILS[which]
         path    = details['path']
         height, width = details['frame_shape']
@@ -24,7 +24,7 @@ class Recording(Activity):
     def notify_destruction(self):
         self._graphics.recording_free()
 
-        
+
     def event_draw_screen(self, **kwargs):
         """Redraws the activity in the window."""
         self._graphics.recording_draw(self._frame_idx, **kwargs)
@@ -43,4 +43,8 @@ class Recording(Activity):
 
     def event_key_pressed(self, symbol, modifiers):
         """Reacts to key being pressed."""
+        return
+
+    def event_key_released(self, symbol, modifiers):
+        """Reacts to key being released."""
         return

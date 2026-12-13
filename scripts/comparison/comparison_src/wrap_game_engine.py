@@ -110,6 +110,7 @@ class _GameWrapper(_Game):
 
         # Add an attribute storing if a new game update can be done.
         self._can_be_updated = True
+        self._recorded_key = None
 
     # Add a deepcopy method to Game class for convenience.
     def deepcopy(self):
@@ -186,14 +187,19 @@ class GameFrames(AbstractFrameGenerator):
         self._game = game
 
     def move_and_read_frame(self, move):
-        if move is not None:
-            control_map = {
-                Commands.UP   : pyglet.window.key.UP,
-                Commands.DOWN : pyglet.window.key.DOWN,
-                Commands.LEFT : pyglet.window.key.LEFT,
-                Commands.RIGHT: pyglet.window.key.RIGHT
-            }
-            self._game.event_key_pressed(control_map[move], modifiers = None)
+        control_map = {
+            Commands.UP   : pyglet.window.key.UP,
+            Commands.DOWN : pyglet.window.key.DOWN,
+            Commands.LEFT : pyglet.window.key.LEFT,
+            Commands.RIGHT: pyglet.window.key.RIGHT
+        }
+        symbol = control_map[move] if move is not None else None
+        if symbol != self._game._recorded_key:
+            if self._game._recorded_key is not None:
+                self._game.event_key_released(self._game._recorded_key, modifiers = None)
+            if symbol is not None:
+                self._game.event_key_pressed(symbol, modifiers = None)
+            self._game._recorded_key = symbol
         return self._read_frame_and_apply_viewport()
 
     @staticmethod

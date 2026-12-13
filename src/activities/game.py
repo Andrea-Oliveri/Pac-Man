@@ -33,13 +33,13 @@ from src.constants import (MazeTiles,
 class Game(Activity):
     """Class Game. Implements screen update, reaction to key presses
     and releases and game engine when the program is showing the game."""
-    
+
     def __init__(self, graphics, sounds):
         """Override of method from Activity class, instancing all game objects."""
         super().__init__(graphics, sounds)
 
         self._score = Score()
-        
+
         self._lives = STARTING_LIVES_PACMAN
         self._extra_life_awarded = False
 
@@ -55,6 +55,8 @@ class Game(Activity):
         self._fright_ticks = None
         self._fruit_visible_ticks = 0
         self._clock_phase = 0
+        self._movement_attempts = None
+        self._key_pressed = None
 
         self._set_level_state(LevelStates.FIRST_WELCOME)
         self._sounds.notify_first_welcome()
@@ -71,10 +73,11 @@ class Game(Activity):
             self._level  += 1
             self._maze   = Maze()
             self._ghosts = GhostsCoordinator(self._level)
-        
+
         self._pacman = PacMan(self._level)
         self._fright_ticks = 0
         self._fruit_visible_ticks = 0
+        self._key_pressed = None
         self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
         self._graphics.reset_level()
 
@@ -97,29 +100,39 @@ class Game(Activity):
                 ui_elements = DynamicUIElements.GHOSTS | DynamicUIElements.FRUIT | DynamicUIElements.ACTION_SCORES
             case LevelStates.PLAYING | LevelStates.PAUSE_BEFORE_DEATH | LevelStates.PAUSE_BEFORE_COMPLETED:
                 ui_elements = DynamicUIElements.PACMAN | DynamicUIElements.GHOSTS | DynamicUIElements.FRUIT | DynamicUIElements.ACTION_SCORES
-                
+
         if self._fruit_visible_ticks <= 0:
             ui_elements &= (~DynamicUIElements.FRUIT)
 
         self._graphics.draw_game(self._maze, self._pacman, self._ghosts, self._score, self._lives, self._level, ui_elements)
-        
+
 
     def event_key_pressed(self, symbol, modifiers):
         """Override of method from Activity class, reacting to key presses."""
-        if symbol == key.UP:
-            self._pacman.direction = Vector2.UP
-        elif symbol == key.DOWN:
-            self._pacman.direction = Vector2.DOWN
-        elif symbol == key.LEFT:
-            self._pacman.direction = Vector2.LEFT
-        elif symbol == key.RIGHT:
-            self._pacman.direction = Vector2.RIGHT
+        if symbol in (key.UP, key.DOWN, key.LEFT, key.RIGHT):
+            self._key_pressed = symbol
 
+
+    def event_key_released(self, symbol, modifiers):
+        if self._key_pressed == symbol:
+            self._key_pressed = None
 
 
     def event_update_state(self):
         """Override of method from Activity class, updating the state of the activity."""
         self._advance_clock()
+
+        # Update Pac-Man's direction based on the key held down.
+        match self._key_pressed:
+            case key.UP:
+                self._pacman.direction = Vector2.UP
+            case key.DOWN:
+                self._pacman.direction = Vector2.DOWN
+            case key.LEFT:
+                self._pacman.direction = Vector2.LEFT
+            case key.RIGHT:
+                self._pacman.direction = Vector2.RIGHT
+
 
         # Update level state, without updating graphics.
         match self._level_state:
@@ -158,11 +171,11 @@ class Game(Activity):
             case LevelStates.INTERMISSION:
                 ui_elements = None
         self._graphics.update(self._pacman, ui_elements)
-        
-        # Transition to new level state if needed.      
+
+        # Transition to new level state if needed.
         change_state = self._level_state_counter <= 0
         self._level_state_counter -= 1
-        
+
         match self._level_state:
             case LevelStates.PLAYING:
                 self._calculate_new_game_state()
@@ -212,7 +225,7 @@ class Game(Activity):
                     self._pacman.state_set_death()
                     self._ghosts.notify_life_lost(self._level)
                     self._sounds.notify_life_lost()
-            
+
             case LevelStates.PAUSE_BEFORE_COMPLETED:
                 if change_state:
                     self._set_level_state(LevelStates.COMPLETED)
@@ -224,7 +237,7 @@ class Game(Activity):
         self._clock_phase = (self._clock_phase + 1) % SECOND_CLOCK_FRAMES
         if self._clock_phase == 0 and self._fruit_visible_ticks > 0:
             self._fruit_visible_ticks -= 1
-        
+
 
 
     def _update_game_not_graphics(self):
@@ -272,7 +285,7 @@ class Game(Activity):
 
 
     def _check_ghost_collision(self):
-        life_lost, any_eaten, position = self._ghosts.check_collision(self._maze, self._pacman) 
+        life_lost, any_eaten, position = self._ghosts.check_collision(self._maze, self._pacman)
         if any_eaten:
             score = self._score.add_to_score(ScoreActions.EAT_GHOST)
             self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
@@ -318,6 +331,6 @@ class Game(Activity):
     def _set_level_state(self, new_state):
         if new_state not in LevelStates:
             raise ValueError('Invalid state provided to Game._set_level_state')
-        
+
         self._level_state = new_state
         self._level_state_counter = LEVEL_STATES_DURATION[new_state]
