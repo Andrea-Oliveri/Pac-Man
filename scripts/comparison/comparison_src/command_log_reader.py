@@ -3,7 +3,6 @@ from collections import namedtuple
 
 from .constants import Commands
 
-
 _PRESSED_ACTION_CSV_STR = "pressed"
 _RELEASED_ACTION_CSV_STR = "released"
 _ACTION_TO_COMMAND = {
@@ -13,6 +12,8 @@ _ACTION_TO_COMMAND = {
     "P1 Right": Commands.RIGHT,
     "Coin 1": None,
     "1 Player Start": None,
+    "2 Players Start": None,
+    "Service 1": None,
 }
 
 _PressRange = namedtuple("_PressRange", ["command", "start", "end"])
@@ -34,14 +35,15 @@ class CommandLogReader:
         active = {}
         last_frame = -1
 
-        with path.open(newline = "") as csvfile:
+        with path.open(newline="") as csvfile:
             reader = csv.DictReader(csvfile)
             for row in reader:
                 # Parse frame number.
                 frame = int(row["Frame Number"])
                 if last_frame > frame:
                     raise RuntimeError(
-                        f"Invalid CSV ordering: frame numbers must be strictly increasing. "
+                        "Invalid CSV ordering: frame numbers must be strictly "
+                        "increasing. "
                         f"Got frame {frame} after {last_frame}."
                     )
                 last_frame = frame
@@ -64,14 +66,16 @@ class CommandLogReader:
                 if row["Action"] == _PRESSED_ACTION_CSV_STR:
                     if command in active:
                         raise RuntimeError(
-                            f"Invalid state: command '{command}' was pressed while already pressed "
+                            f"Invalid state: command '{command}' was pressed while "
+                            "already pressed "
                             f"(missing release before frame {frame})."
                         )
                     active[command] = frame
                 elif row["Action"] == _RELEASED_ACTION_CSV_STR:
                     if command not in active:
                         raise RuntimeError(
-                            f"Invalid release: command '{command}' was released without being pressed "
+                            f"Invalid release: command '{command}' was released "
+                            "without being pressed "
                             f"(frame {frame})."
                         )
 
@@ -79,15 +83,17 @@ class CommandLogReader:
 
                     if start == frame:
                         raise RuntimeError(
-                            f"Invalid CSV: command '{command}' was released pressed and released in "
+                            f"Invalid CSV: command '{command}' was released pressed "
+                            "and released in "
                             f"the same frame {frame}."
                         )
 
-                    presses.append(_PressRange(command = command, start = start, end = frame))
+                    presses.append(_PressRange(command=command, start=start, end=frame))
                 else:
                     raise RuntimeError(
                         f"Invalid Action value: '{row['Action']}'. "
-                        f"Expected '{_PRESSED_ACTION_CSV_STR}' or '{_RELEASED_ACTION_CSV_STR}'."
+                        f"Expected '{_PRESSED_ACTION_CSV_STR}' or "
+                        f"'{_RELEASED_ACTION_CSV_STR}'."
                     )
 
         # Sanity checks: no unclosed presses.

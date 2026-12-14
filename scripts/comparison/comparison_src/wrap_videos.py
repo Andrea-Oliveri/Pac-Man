@@ -6,7 +6,6 @@ from .abstract_frame_generator import AbstractFrameGenerator
 
 
 class Video(AbstractFrameGenerator):
-
     def __init__(self, video_path, **kwargs):
         self._video_path = video_path
         self._stream = None
@@ -15,7 +14,9 @@ class Video(AbstractFrameGenerator):
     @contextmanager
     def _make_stream(self):
         if self._stream is not None:
-            raise RuntimeError("context manager _make_stream is reusable but not reentrant.")
+            raise RuntimeError(
+                "context manager _make_stream is reusable but not reentrant."
+            )
 
         self._stream = cv2.VideoCapture(self._video_path, cv2.CAP_FFMPEG)
 
@@ -36,7 +37,7 @@ class Video(AbstractFrameGenerator):
 
     def _get_fps(self):
         with self._get_stream_alive() as stream:
-           fps = float(stream.get(cv2.CAP_PROP_FPS))
+            fps = float(stream.get(cv2.CAP_PROP_FPS))
 
         if fps == 0.0:
             raise RuntimeError("unable to detect frames per second of video.")

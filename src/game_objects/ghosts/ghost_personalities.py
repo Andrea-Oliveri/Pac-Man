@@ -1,25 +1,20 @@
-# -*- coding: utf-8 -*-
-
-
-from src.game_objects.ghosts.ghost_abstract import GhostAbstract
-
-from src.constants import (Ghost,
-                           CruiseElroyLevel,
-                           CRUISE_ELROY_PELLETS_THR)
+from src.constants import CRUISE_ELROY_PELLETS_THR, CruiseElroyLevel, Ghost
 from src.directions import Vector2
+from src.game_objects.ghosts.ghost_abstract import GhostAbstract
 
 
 class Blinky(GhostAbstract):
-
     def __init__(self, level, prng):
         super().__init__(Ghost.BLINKY, level, prng)
-        self._direction_next      = Vector2.LEFT
+        self._direction_next = Vector2.LEFT
 
     def _calculate_personal_target_tile(self, pacman, maze):
         pacman_tile = maze.get_tile_center(pacman.position)
         return pacman_tile
 
-    def _update_cruise_elroy_level(self, level, pellets_remaining, clyde_in_house, died_this_level):
+    def _update_cruise_elroy_level(
+        self, level, pellets_remaining, clyde_in_house, died_this_level
+    ):
         if died_this_level and clyde_in_house:
             self._cruise_elroy_level = CruiseElroyLevel.NULL
             return
@@ -35,7 +30,6 @@ class Blinky(GhostAbstract):
 
 
 class Pinky(GhostAbstract):
-
     def __init__(self, level, prng):
         super().__init__(Ghost.PINKY, level, prng)
 
@@ -50,11 +44,9 @@ class Pinky(GhostAbstract):
 
 
 class Inky(GhostAbstract):
-
     def __init__(self, level, prng, blinky):
         super().__init__(Ghost.INKY, level, prng)
         self._blinky = blinky
-
 
     def _calculate_personal_target_tile(self, pacman, maze):
         in_front_tile = maze.get_tile_center(pacman.position)
@@ -71,10 +63,8 @@ class Inky(GhostAbstract):
 
 
 class Clyde(GhostAbstract):
-
     def __init__(self, level, prng):
         super().__init__(Ghost.CLYDE, level, prng)
-
 
     def _calculate_personal_target_tile(self, pacman, maze):
         pacman_tile = maze.get_tile_center(pacman.tile_position())

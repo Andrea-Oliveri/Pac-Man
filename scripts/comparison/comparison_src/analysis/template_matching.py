@@ -1,21 +1,21 @@
+import itertools
 import multiprocessing
 import signal
-import itertools
 from dataclasses import dataclass
 
 import cv2
 import numpy as np
 
-from ..constants import Position, PARALLEL_MAX_WORKERS
+from ..constants import PARALLEL_MAX_WORKERS, Position
 
 
-@dataclass(slots = True, frozen = True)
+@dataclass(slots=True, frozen=True)
 class MatchResults:
     pos: Position
     score: float
 
 
-def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 2):
+def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes=2):
     def _get_batch_size(frame, sprites, masks, batch_max_gigabytes):
         arrays_iter = [frame, *sprites, *masks]
         bytes_per_iter = sum(e.nbytes for e in arrays_iter if e is not None)
@@ -23,9 +23,11 @@ def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 
         return max(batch_max_bytes // bytes_per_iter, 1)
 
     def _check_all_args(frame, sprites, masks):
-        _check_image_shape(frame, n_channels = 3)
+        _check_image_shape(frame, n_channels=3)
 
-        if not isinstance(sprites, (list, tuple)) or not isinstance(masks, (list, tuple)):
+        if not isinstance(sprites, (list, tuple)) or not isinstance(
+            masks, (list, tuple)
+        ):
             raise RuntimeError(
                 "Arguments sprites and masks should both be either list or tuple. "
                 f"Got {type(sprites)} and {type(masks)} respectively."
@@ -37,18 +39,19 @@ def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 
             )
 
         frame_height, frame_width, _ = frame.shape
-        for sprite, mask in zip(sprites, masks):
-            _check_image_shape(sprite, n_channels = 3)
+        for sprite, mask in zip(sprites, masks, strict=True):
+            _check_image_shape(sprite, n_channels=3)
             sprite_height, sprite_width, _ = sprite.shape
             if frame_height < sprite_height or frame_width < sprite_width:
                 raise RuntimeError(
-                    "Expected sprites to be smaller or equal to frame in all dimentions. "
+                    "Expected sprites to be smaller or equal to frame in all "
+                    "dimentions. "
                     f"Got frame (height={frame_height}, width={frame_width}) "
                     f"and sprite (height={sprite_height}, width={sprite_width})."
                 )
 
             if mask is not None:
-                _check_image_shape(mask, n_channels = 1)
+                _check_image_shape(mask, n_channels=1)
                 mask_height, mask_width = mask.shape
                 if mask_height != sprite_height or mask_width != sprite_width:
                     raise RuntimeError(
@@ -63,13 +66,13 @@ def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 
             f"Got {type(sprites)}"
         )
 
-    sprites = [s    for s in sprites]
-    masks   = [None for _ in sprites]
+    sprites = [s for s in sprites]
+    masks = [None for _ in sprites]
     for idx, s in enumerate(sprites):
-        _check_image_shape(s, n_channels = (3, 4))
+        _check_image_shape(s, n_channels=(3, 4))
         if s.shape[-1] == 4:
             sprites[idx] = s[:, :, :-1]
-            masks  [idx] = s[:, :, -1]
+            masks[idx] = s[:, :, -1]
     del idx, s
 
     iterator = zip(frames_generator, itertools.repeat(sprites), itertools.repeat(masks))
@@ -83,7 +86,7 @@ def match_template_whole_video(frames_generator, sprites, batch_max_gigabytes = 
 
     results = []
     with multiprocessing.Pool(PARALLEL_MAX_WORKERS, _init_worker) as pool:
-        for batch in itertools.batched(iterator, batch_size):
+        for batch in itertools.batched(iterator, batch_size, strict=False):
             results.extend(pool.map(_analyse_frame, batch))
 
     return results
@@ -114,13 +117,8 @@ def _analyse_frame(args):
     frame, sprites, masks = args
 
     results = []
-    for sprite, mask in zip(sprites, masks):
-        values = cv2.matchTemplate(
-            frame,
-            sprite,
-            method = cv2.TM_SQDIFF,
-            mask = mask
-        )
+    for sprite, mask in zip(sprites, masks, strict=True):
+        values = cv2.matchTemplate(frame, sprite, method=cv2.TM_SQDIFF, mask=mask)
 
         if np.isnan(values).any():
             raise RuntimeError(
@@ -130,7 +128,7 @@ def _analyse_frame(args):
         min_val, _, (col, row), _ = cv2.minMaxLoc(values)
 
         denominator = (
-            np.sum(mask != 0, axis = None)
+            np.sum(mask != 0, axis=None)
             if mask is not None
             else sprite.shape[0] * sprite.shape[1]
         )

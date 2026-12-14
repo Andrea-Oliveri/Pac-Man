@@ -1,30 +1,24 @@
-# -*- coding: utf-8 -*-
-
+from src.constants import (
+    MOVEMENT_PATTERNS,
+    PACMAN_PELLET_PENALTIES,
+    PACMAN_SPAWN_PENALTY,
+    PACMAN_START_POSITION,
+    PIXEL_SIZE,
+    PacManStates,
+)
 from src.directions import Vector2
 from src.game_objects.character import Character
 from src.game_objects.movement import MovementPattern
 
-from src.constants import (MOVEMENT_PATTERNS,
-                           PIXEL_SIZE,
-                           PACMAN_START_POSITION,
-                           PACMAN_SPAWN_PENALTY,
-                           PacManStates,
-                           PACMAN_PELLET_PENALTIES)
-
-
-
-
 
 class PacMan(Character):
-
     def __init__(self, level):
-        super().__init__(position  = PACMAN_START_POSITION,
-                         direction = Vector2.LEFT)
+        super().__init__(position=PACMAN_START_POSITION, direction=Vector2.LEFT)
 
         self._old_position = self._position
         self._state = PacManStates.SPAWNING
         self._penalty = PACMAN_SPAWN_PENALTY
-        
+
         patterns = MOVEMENT_PATTERNS(level)
         self._normal_movement_pattern = MovementPattern(patterns.pacman_normal)
         self._powered_movement_pattern = MovementPattern(patterns.pacman_powered)
@@ -36,9 +30,7 @@ class PacMan(Character):
         if self._state not in (PacManStates.SPAWNING, PacManStates.DEAD):
             self._old_position = self._position
 
-
     def update_movement(self, fright, maze):
-
         # Ignore any request to change direction.
         if self._state in (PacManStates.SPAWNING, PacManStates.DEAD):
             self._direction_input = None
@@ -50,7 +42,9 @@ class PacMan(Character):
             return
 
         # Check if pattern allows movement.
-        pattern = self._powered_movement_pattern if fright else self._normal_movement_pattern
+        pattern = (
+            self._powered_movement_pattern if fright else self._normal_movement_pattern
+        )
         if not pattern.step():
             return
 
@@ -79,13 +73,15 @@ class PacMan(Character):
         # If turn allowed in that direction, do it.
         tile_position = self.tile_position()
         if not maze.tile_is_not_walkable(tile_position + self._direction_input):
-            self._turn_center     = maze.get_tile_center(tile_position)
-            self._direction       = self._direction_input
+            self._turn_center = maze.get_tile_center(tile_position)
+            self._direction = self._direction_input
             self._direction_input = None
             return True
 
         # If turn will be allowed soon (one-cell forwards), allow anticipating it.
-        if maze.tile_is_not_walkable(tile_position + self._direction + self._direction_input):
+        if maze.tile_is_not_walkable(
+            tile_position + self._direction + self._direction_input
+        ):
             self._direction_input = None
 
         return False
@@ -105,16 +101,18 @@ class PacMan(Character):
     def _update_position(self, maze):
         distance = PIXEL_SIZE
 
-        # When turning, specific movement logic needed to bring Pac-Man back to center of corridor.
-        # No collision detection because this was already checked by PacMan._update_direction method.
+        # When turning, specific movement logic needed to bring Pac-Man back to center
+        # of corridor.
+        # No collision detection because this was already checked by
+        # PacMan._update_direction method.
         if self._state == PacManStates.TURNING:
             self._position += self._direction * distance
 
             match self._direction:
                 case Vector2.LEFT | Vector2.RIGHT:
-                    coord_to_move = 'y'
-                case Vector2.UP   | Vector2.DOWN:
-                    coord_to_move = 'x'
+                    coord_to_move = "y"
+                case Vector2.UP | Vector2.DOWN:
+                    coord_to_move = "x"
 
             desired_value_coord = getattr(self._turn_center, coord_to_move)
             offset = desired_value_coord - getattr(self._position, coord_to_move)
@@ -122,7 +120,7 @@ class PacMan(Character):
             if abs(offset) <= distance:
                 setattr(self._position, coord_to_move, desired_value_coord)
                 self._turn_center = None
-                return False, False # Not stuck, not turning anymore.
+                return False, False  # Not stuck, not turning anymore.
 
             if offset >= 0:
                 new_value_coord = getattr(self._position, coord_to_move) + distance
@@ -130,24 +128,24 @@ class PacMan(Character):
                 new_value_coord = getattr(self._position, coord_to_move) - distance
 
             setattr(self._position, coord_to_move, new_value_coord)
-            return False, True # Not stuck, still turning.
+            return False, True  # Not stuck, still turning.
 
         is_stuck, _, _ = super()._update_position_one_pixel(maze)
-        return is_stuck, False # If he wasn't turning, he is not turning due to this function.
-
-
+        return (
+            is_stuck,
+            False,
+        )  # If he wasn't turning, he is not turning due to this function.
 
     # Defining properties for some private attributes.
     def _set_direction(self, direction):
         if direction not in (Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN):
-            raise ValueError('Invalid direction provided to Pacman._set_direction')
+            raise ValueError("Invalid direction provided to Pacman._set_direction")
 
         # Setting a temporary variable holding the requested direction.
         # True direction will be set during next game tick only if appropriate.
         self._direction_input = direction
 
-
-    position      = property(lambda self: self._position)
-    old_position  = property(lambda self: self._old_position)
-    direction     = property(lambda self: self._direction, _set_direction)
-    state         = property(lambda self: self._state)
+    position = property(lambda self: self._position)
+    old_position = property(lambda self: self._old_position)
+    direction = property(lambda self: self._direction, _set_direction)
+    state = property(lambda self: self._state)

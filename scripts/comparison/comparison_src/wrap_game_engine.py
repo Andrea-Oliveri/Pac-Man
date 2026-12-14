@@ -1,16 +1,21 @@
+# ruff: noqa: E402
+
 # -----------------------------------------------------------------
 # Import standard library and installed packages.
 # -----------------------------------------------------------------
 
 import inspect
-from copy import deepcopy as _deepcopy
+import os
+import sys
 from contextlib import contextmanager
+from copy import deepcopy as _deepcopy
 
 import pyglet
+
 pyglet.options.shadow_window = False  # See explaination in pacman.py at repo root.
 
-import numpy as np
 import cv2
+import numpy as np
 
 from .abstract_frame_generator import AbstractFrameGenerator
 from .constants import Commands
@@ -22,18 +27,23 @@ from .constants import Commands
 # Import game objects.
 # -----------------------------------------------------------------
 
-import os
-import sys
-
-_GAME_ROOT_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), '../../..'))
+_GAME_ROOT_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../../.."))
 sys.path.insert(0, _GAME_ROOT_DIR)
 
-from src.constants import GAME_ORIGINAL_FPS, BACKGROUND_COLOR, LAYOUT_N_COLS_TILES, LAYOUT_N_ROWS_TILES, LAYOUT_PX_PER_UNIT_LENGHT, LEVEL_STATES_DURATION, LevelStates
 from src.activities.game import Game as _Game
-from src.graphics import Graphics as _Graphics
-from src.sounds import Sounds as _Sounds
-from src.graphics.painter import Painter as _Painter
+from src.constants import (
+    BACKGROUND_COLOR,
+    GAME_ORIGINAL_FPS,
+    LAYOUT_N_COLS_TILES,
+    LAYOUT_N_ROWS_TILES,
+    LAYOUT_PX_PER_UNIT_LENGHT,
+    LEVEL_STATES_DURATION,
+    LevelStates,
+)
 from src.game_objects.score import _ScoreValues
+from src.graphics import Graphics as _Graphics
+from src.graphics.painter import Painter as _Painter
+from src.sounds import Sounds as _Sounds
 
 sys.path.pop(0)
 del _GAME_ROOT_DIR
@@ -58,22 +68,26 @@ _Painter.__deepcopy__ = lambda self, memo: self
 _ScoreValues._high_score_load = lambda self: 0
 _ScoreValues._high_score_save = lambda self: None
 
+
 # Create minimal-implementation Window class to replace the one used in the real game.
 class _Window(pyglet.window.Window):
     def __init__(self, width, height, background):
         super().__init__(
-            width = width,
-            height = height,
-            fullscreen = False,
-            resizable = False,
-            visible = False,
+            width=width,
+            height=height,
+            fullscreen=False,
+            resizable=False,
+            visible=False,
         )
         pyglet.gl.glClearColor(*background, 1)
         self._buffer = (pyglet.gl.GLubyte * (width * height * 3))()
 
     def draw_frame(self, game):
         if not isinstance(game, _GameWrapper):
-            raise RuntimeError(f"Parameter 'game' must be an instance of class 'Game'. Got {type(game)}")
+            raise RuntimeError(
+                "Parameter 'game' must be an instance of class 'Game'. "
+                f"Got {type(game)}"
+            )
 
         self.switch_to()
         self.clear()
@@ -84,11 +98,13 @@ class _Window(pyglet.window.Window):
         pyglet.gl.glPixelStorei(pyglet.gl.GL_PACK_ALIGNMENT, 1)
 
         pyglet.gl.glReadPixels(
-            0, 0,
-            self.width, self.height,
+            0,
+            0,
+            self.width,
+            self.height,
             pyglet.gl.GL_RGB,
             pyglet.gl.GL_UNSIGNED_BYTE,
-            self._buffer
+            self._buffer,
         )
 
         # Convert to numpy without copying.
@@ -102,6 +118,7 @@ class _Window(pyglet.window.Window):
         frame = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
 
         return frame
+
 
 # Create game wrapper with convenience methods.
 class _GameWrapper(_Game):
@@ -125,9 +142,10 @@ class _GameWrapper(_Game):
         self._can_be_updated = retval is False
 
     def reset_to_level_start(self):
-        self._reset_level(new = False)
+        self._reset_level(new=False)
 
     level = property(lambda self: self._level)
+
 
 # -----------------------------------------------------------------
 
@@ -137,9 +155,9 @@ class _GameWrapper(_Game):
 # -----------------------------------------------------------------
 
 _WINDOW = _Window(
-    LAYOUT_N_COLS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
-    LAYOUT_N_ROWS_TILES*LAYOUT_PX_PER_UNIT_LENGHT,
-    BACKGROUND_COLOR
+    LAYOUT_N_COLS_TILES * LAYOUT_PX_PER_UNIT_LENGHT,
+    LAYOUT_N_ROWS_TILES * LAYOUT_PX_PER_UNIT_LENGHT,
+    BACKGROUND_COLOR,
 )
 
 # -----------------------------------------------------------------
@@ -149,8 +167,9 @@ _WINDOW = _Window(
 # Module's public interface.
 # -----------------------------------------------------------------
 
+
 class GameFrames(AbstractFrameGenerator):
-    def __init__(self, game = None, **kwargs):
+    def __init__(self, game=None, **kwargs):
         super().__init__(**kwargs)
         self._game = None
         self._set_game(game if game is not None else _GameWrapper())
@@ -183,22 +202,25 @@ class GameFrames(AbstractFrameGenerator):
 
     def _set_game(self, game):
         if not isinstance(game, _GameWrapper):
-            raise TypeError(f"game must be of type {_GameWrapper.__name__}. Got: {self.game.__class__.__name__}.")
+            raise TypeError(
+                f"game must be of type {_GameWrapper.__name__}. "
+                f"Got: {self.game.__class__.__name__}."
+            )
         self._game = game
 
     def move_and_read_frame(self, move):
         control_map = {
-            Commands.UP   : pyglet.window.key.UP,
-            Commands.DOWN : pyglet.window.key.DOWN,
-            Commands.LEFT : pyglet.window.key.LEFT,
-            Commands.RIGHT: pyglet.window.key.RIGHT
+            Commands.UP: pyglet.window.key.UP,
+            Commands.DOWN: pyglet.window.key.DOWN,
+            Commands.LEFT: pyglet.window.key.LEFT,
+            Commands.RIGHT: pyglet.window.key.RIGHT,
         }
         symbol = control_map[move] if move is not None else None
         if symbol != self._game._recorded_key:
             if self._game._recorded_key is not None:
-                self._game.event_key_released(self._game._recorded_key, modifiers = None)
+                self._game.event_key_released(self._game._recorded_key, modifiers=None)
             if symbol is not None:
-                self._game.event_key_pressed(symbol, modifiers = None)
+                self._game.event_key_pressed(symbol, modifiers=None)
             self._game._recorded_key = symbol
         return self._read_frame_and_apply_viewport()
 
@@ -209,7 +231,6 @@ class GameFrames(AbstractFrameGenerator):
     @staticmethod
     def get_first_welcome_frames_duration():
         return LEVEL_STATES_DURATION[LevelStates.FIRST_WELCOME]
-
 
     game = property(lambda self: self._game, _set_game)
 

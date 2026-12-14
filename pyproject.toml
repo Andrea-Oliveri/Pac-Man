@@ -1,0 +1,23 @@
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort (import sorting)
+    "B",   # flake8-bugbear (catches common bugs and design problems)
+    "SIM", # flake8-simplify
+    "UP",  # pyupgrade (modernize syntax)
+]
+ignore = ["E731"]
+
+[tool.ruff.lint.isort]
+# Top-level packages not in repo root are not correctly inferred by ruff.
+known-first-party = ["src", "comparison_src"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

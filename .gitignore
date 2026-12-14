@@ -128,7 +128,10 @@ dmypy.json
 .pyre/
 
 # Video files used for comparison.
-scripts/comparison/assets/reference/**.mkv
-scripts/comparison/assets/reference/**.mp4
-scripts/comparison/assets/reference/**.avi
-scripts/comparison/assets/reference/**.csv
+scripts/comparison/assets/**/*.mkv
+scripts/comparison/assets/**/*.mp4
+scripts/comparison/assets/**/*.avi
+scripts/comparison/assets/**/*.csv
+
+# Profiler performance data.
+**/*.prof

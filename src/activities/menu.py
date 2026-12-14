@@ -1,16 +1,11 @@
 from pyglet.window import key
 
 from src.activities.recording import Recording
-
 from src.constants import RecordingsType
 
 
-
-
 class Menu(Recording):
-    """Class Menu. Implements screen update and reaction to key presses
-    when the program is showing the main menu."""
-
+    """Display the main menu and respond to key presses."""
 
     def __init__(self, graphics, sounds):
         super().__init__(graphics, sounds, RecordingsType.INTRO)
