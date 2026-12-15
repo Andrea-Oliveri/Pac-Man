@@ -16,30 +16,9 @@ import pyglet
 # See GitHub issue pyglet/pyglet#1019
 pyglet.options.shadow_window = False
 
-# ----------------------------
-# Debug
-# ---------------------------
-import cProfile
-
-pr = cProfile.Profile()
-pr.enable()
-# ---------------------------
-
 from src.constants import GAME_TENTATIVE_UPDATES_INTERVAL
 from src.window import Window
 
 window = Window()
 
 pyglet.app.run(interval=GAME_TENTATIVE_UPDATES_INTERVAL)
-
-# ----------------------------
-# Debug
-# ---------------------------
-pr.disable()
-
-from datetime import datetime
-
-dt = datetime.now().strftime("%Y-%m-%d %Hh%Mm%S")
-pr.dump_stats(f"./Profiler Results {dt}.prof")
-
-# ---------------------------

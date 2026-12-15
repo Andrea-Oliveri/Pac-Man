@@ -1,5 +1,10 @@
+import os
+import pickle
 from functools import partial
 from math import isclose
+
+import cv2
+import numpy as np
 
 from comparison_src import analysis
 from comparison_src.command_log_reader import CommandLogReader
@@ -13,8 +18,6 @@ from comparison_src.wrap_videos import Video
 
 
 def _draw_frame(frame):
-    import cv2
-
     frame = cv2.resize(frame, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
     cv2.imshow("", frame)
     key = cv2.waitKey(0)
@@ -26,17 +29,12 @@ CACHE_NAME = "persistent_cache.pkl"
 
 
 def _persistant_cache_dump(*varnames):
-    import pickle
-
     to_dump = {k: globals().get(k) for k in varnames}
     with open(CACHE_NAME, "wb") as file:
         pickle.dump(to_dump, file)
 
 
 def _persistant_cache_load():
-    import os
-    import pickle
-
     if not os.path.isfile(CACHE_NAME):
         return False
     with open(CACHE_NAME, "rb") as file:
@@ -90,9 +88,6 @@ def _compare_level(
             raise RuntimeError("Game terminated before video recording was over.")
 
         video_frame = image_registration.registration(video_frame)
-
-        import cv2
-        import numpy as np
 
         avg_diff = np.abs(game_frame.astype(np.int16) - video_frame).max(axis=-1)
         avg_diff = np.stack([avg_diff] * 3, axis=-1).astype(np.uint8)
@@ -199,8 +194,6 @@ if __name__ == "__main__":
     # ---------------------------------------
     # LEGACY, DEBUG
     # ---------------------------------------
-    import cv2
-
     tol = 10
     for level in level_frame_ranges.values():
         iter_start = level["start"] - tol

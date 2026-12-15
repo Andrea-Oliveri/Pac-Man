@@ -66,66 +66,10 @@ class Window(pyglet.window.Window):
     def on_key_press(self, symbol, modifiers):
         self._current_activity.event_key_pressed(symbol, modifiers)
 
-        # ------------------------------
-        # DEBUG: slow down game
-        # ------------------------------
-        from pyglet.window import key
-
-        if symbol == key.SPACE:
-            global GAME_ORIGINAL_UPDATES_INTERVAL
-            if not hasattr(self, "_original_update_interval"):
-                self._original_update_interval = GAME_ORIGINAL_UPDATES_INTERVAL
-            GAME_ORIGINAL_UPDATES_INTERVAL = (
-                self._original_update_interval
-                if self._original_update_interval < GAME_ORIGINAL_UPDATES_INTERVAL
-                else self._original_update_interval * 10
-            )
-
-        # ------------------------------
-
-        # --------------------------------------
-        # DEBUG: single-tick game update
-        # --------------------------------------
-
-        from pyglet.window import key
-
-        if symbol == key.P:
-            self.paused = True if not hasattr(self, "paused") else not self.paused
-        if symbol == key.O:
-            self.on_state_update_step()
-        # --------------------------------------
-
-        # --------------------------------------
-        # DEBUG: force state on ghosts
-        # --------------------------------------
-
-        from pyglet.window import key
-
-        from src.constants import MazeTiles
-
-        if isinstance(self._current_activity, Game):
-            if symbol == key._1:
-                self._current_activity._pellet_eaten(MazeTiles.POWER_PELLET)
-            if symbol == key._2:
-                self._current_activity._level += 1
-            if symbol == key._3:
-                self._current_activity._maze._n_pellets = 0
-
-        # --------------------------------------
-
     def on_key_release(self, symbol, modifiers):
         self._current_activity.event_key_released(symbol, modifiers)
 
     def on_state_update(self, dt):
-        # --------------------------------------
-        # DEBUG
-        # --------------------------------------
-
-        if hasattr(self, "paused") and self.paused:
-            return
-
-        # --------------------------------------
-
         # Force updates to happen with the same frame-rate as in the original game.
         self._residual_update_interval += dt
         while self._residual_update_interval >= GAME_ORIGINAL_UPDATES_INTERVAL:
@@ -174,17 +118,3 @@ class Window(pyglet.window.Window):
 
         self.clear()
         self._current_activity.event_draw_screen()
-
-        return
-        # -------- DEBUG: FPS DISPLAY ----------
-        if not hasattr(self, "fps_display"):
-            self.fps_display = pyglet.window.FPSDisplay(window=self)
-            self.fps_display.label = pyglet.text.Label(
-                "", x=185, y=285, font_size=12, weight=True, color=(255, 0, 0, 255)
-            )
-
-        self.fps_display.draw()
-        from src.graphics import utils
-
-        utils.enable_transparency_blit()
-        # ---------------------------------------

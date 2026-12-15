@@ -23,6 +23,7 @@ Usage:
 
 import lzma
 import os
+import time
 
 import cv2
 import numpy as np
@@ -85,10 +86,8 @@ for name in filenames:
     with lzma.open(name + ".xz", "wb") as f:
         f.write(data)
 
-    import time
-
-    print(name)
     s = time.time()
     with lzma.open(name + ".xz", "rb") as f:
         data = f.read()
+    print(name)
     print(time.time() - s, "seconds to decompress")
