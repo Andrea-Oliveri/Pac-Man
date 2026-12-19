@@ -35,6 +35,7 @@ class Window(pyglet.window.Window):
 
         self._graphics = Graphics()
         self._sounds = Sounds()
+        self._held_keys = set()
 
         self._current_activity = Menu(self._graphics, self._sounds)
         self._backup_activity = (
@@ -64,10 +65,14 @@ class Window(pyglet.window.Window):
         return pyglet.event.EVENT_HANDLED  # Don't call the default handler
 
     def on_key_press(self, symbol, modifiers):
-        self._current_activity.event_key_pressed(symbol, modifiers)
+        self._held_keys.add(symbol)
 
     def on_key_release(self, symbol, modifiers):
-        self._current_activity.event_key_released(symbol, modifiers)
+        self._held_keys.discard(symbol)
+
+    def on_deactivate(self):
+        # Keys released while the window is not focused are never notified.
+        self._held_keys.clear()
 
     def on_state_update(self, dt):
         # Force updates to happen with the same frame-rate as in the original game.
@@ -77,7 +82,7 @@ class Window(pyglet.window.Window):
             self.on_state_update_step()
 
     def on_state_update_step(self):
-        retval = self._current_activity.event_update_state()
+        retval = self._current_activity.event_update_state(self._held_keys)
 
         if retval is False:
             return

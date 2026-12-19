@@ -16,8 +16,8 @@ class Intermission(Recording):
         """Redraws the activity in the window."""
         super().event_draw_screen(level_to_draw_fruits=self._game_level)
 
-    def event_update_state(self):
-        super().event_update_state()
+    def event_update_state(self, held_keys):
+        super().event_update_state(held_keys)
 
         if self._ended:
             self._sounds.stop()

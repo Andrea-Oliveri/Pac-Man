@@ -9,20 +9,18 @@ class Menu(Recording):
 
     def __init__(self, graphics, sounds):
         super().__init__(graphics, sounds, RecordingsType.INTRO)
-        self._must_switch_to_game = False
+        # A key still held from the previous activity must not start a game.
+        self._was_confirm_held = True
 
-    def event_update_state(self):
-        """Override of method from Activity class, updating the state of the
-        activity."""
-        super().event_update_state()
+    def event_update_state(self, held_keys):
+        """
+        Override of method from Activity class, updating the state of the activity.
+        Returns True if the game should start and False otherwise.
+        """
+        super().event_update_state(held_keys)
 
-        return self._must_switch_to_game
+        is_confirm_held = key.RETURN in held_keys or key.SPACE in held_keys
+        must_switch_to_game = is_confirm_held and not self._was_confirm_held
+        self._was_confirm_held = is_confirm_held
 
-    def event_key_pressed(self, symbol, modifiers):
-        """Override of method from Activity class, reacting to key presses.
-        Returns True if the game should start and False otherwise."""
-        self._must_switch_to_game = symbol in (key.RETURN, key.SPACE)
-
-    def event_key_released(self, symbol, modifiers):
-        """Override of method from Activity class, reacting to key releases."""
-        return
+        return must_switch_to_game

@@ -31,7 +31,8 @@ class GameCompleted(Activity):
         self._score_increment_counter = 0
 
         self._sounds.notify_game_completed()
-        self._must_switch_to_menu = False
+        # A key still held from the previous activity must not skip this one.
+        self._was_confirm_held = True
 
     def event_draw_screen(self):
         """
@@ -39,21 +40,16 @@ class GameCompleted(Activity):
         """
         self._graphics.draw_game_completed(self._score, lives=0, level=self._level)
 
-    def event_key_pressed(self, symbol, modifiers):
-        """Override of method from Activity class, reacting to key presses."""
-        if self._score_to_add > 0:
-            return
-
-        self._must_switch_to_menu = symbol in (key.RETURN, key.SPACE)
-
-    def event_key_released(self, symbol, modifiers):
-        """Override of method from Activity class, reacting to key releases."""
-        return
-
-    def event_update_state(self):
+    def event_update_state(self, held_keys):
         """
         Override of method from Activity class, updating the state of the activity.
         """
+        # Presses made while the reward is still being counted are ignored.
+        is_confirm_held = key.RETURN in held_keys or key.SPACE in held_keys
+        must_switch_to_menu = (
+            is_confirm_held and not self._was_confirm_held and self._score_to_add <= 0
+        )
+        self._was_confirm_held = is_confirm_held
 
         self._graphics.update(pacman=None, ui_elements=UpdatableUIElements.UI)
         self._score_increment_counter += 1
@@ -66,4 +62,4 @@ class GameCompleted(Activity):
             self._score_to_add -= delta
             self._score += delta
 
-        return self._must_switch_to_menu
+        return must_switch_to_menu

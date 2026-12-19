@@ -127,18 +127,18 @@ class _GameWrapper(_Game):
 
         # Add an attribute storing if a new game update can be done.
         self._can_be_updated = True
-        self._recorded_key = None
+        self._held_keys = set()
 
     # Add a deepcopy method to Game class for convenience.
     def deepcopy(self):
         return _deepcopy(self)
 
     # Override to raise if an update can't be done.
-    def event_update_state(self):
+    def event_update_state(self, held_keys):
         if not self._can_be_updated:
             raise RuntimeError("Game object can no longer be updated.")
 
-        retval = super().event_update_state()
+        retval = super().event_update_state(held_keys)
         self._can_be_updated = retval is False
 
     def reset_to_level_start(self):
@@ -197,7 +197,7 @@ class GameFrames(AbstractFrameGenerator):
         if not self.game._can_be_updated:
             return False
 
-        self.game.event_update_state()
+        self.game.event_update_state(self.game._held_keys)
         return True
 
     def _set_game(self, game):
@@ -215,13 +215,7 @@ class GameFrames(AbstractFrameGenerator):
             Commands.LEFT: pyglet.window.key.LEFT,
             Commands.RIGHT: pyglet.window.key.RIGHT,
         }
-        symbol = control_map[move] if move is not None else None
-        if symbol != self._game._recorded_key:
-            if self._game._recorded_key is not None:
-                self._game.event_key_released(self._game._recorded_key, modifiers=None)
-            if symbol is not None:
-                self._game.event_key_pressed(symbol, modifiers=None)
-            self._game._recorded_key = symbol
+        self._game._held_keys = {control_map[move]} if move is not None else set()
         return self._read_frame_and_apply_viewport()
 
     @staticmethod

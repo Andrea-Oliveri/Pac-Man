@@ -56,7 +56,6 @@ class Game(Activity):
         self._fruit_visible_ticks = 0
         self._clock_phase = 0
         self._movement_attempts = None
-        self._key_pressed = None
 
         self._set_level_state(LevelStates.FIRST_WELCOME)
         self._sounds.notify_first_welcome()
@@ -78,7 +77,6 @@ class Game(Activity):
         self._pacman = PacMan(self._level)
         self._fright_ticks = 0
         self._fruit_visible_ticks = 0
-        self._key_pressed = None
         self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
         self._graphics.reset_level()
 
@@ -135,31 +133,22 @@ class Game(Activity):
             ui_elements,
         )
 
-    def event_key_pressed(self, symbol, modifiers):
-        """Override of method from Activity class, reacting to key presses."""
-        if symbol in (key.UP, key.DOWN, key.LEFT, key.RIGHT):
-            self._key_pressed = symbol
-
-    def event_key_released(self, symbol, modifiers):
-        if self._key_pressed == symbol:
-            self._key_pressed = None
-
-    def event_update_state(self):
+    def event_update_state(self, held_keys):
         """
         Override of method from Activity class, updating the state of the activity.
         """
         self._advance_clock()
 
-        # Update Pac-Man's direction based on the key held down.
-        match self._key_pressed:
-            case key.UP:
-                self._pacman.direction = Vector2.UP
-            case key.DOWN:
-                self._pacman.direction = Vector2.DOWN
-            case key.LEFT:
-                self._pacman.direction = Vector2.LEFT
-            case key.RIGHT:
-                self._pacman.direction = Vector2.RIGHT
+        # Update Pac-Man's direction based on the keys held down. The order matches the
+        # priority the original game gives to directions held together.
+        if key.LEFT in held_keys:
+            self._pacman.direction = Vector2.LEFT
+        elif key.RIGHT in held_keys:
+            self._pacman.direction = Vector2.RIGHT
+        elif key.UP in held_keys:
+            self._pacman.direction = Vector2.UP
+        elif key.DOWN in held_keys:
+            self._pacman.direction = Vector2.DOWN
 
         # Update level state, without updating graphics.
         match self._level_state:

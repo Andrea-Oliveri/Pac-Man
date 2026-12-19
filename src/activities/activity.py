@@ -23,16 +23,6 @@ class Activity(ABC):
         return
 
     @abstractmethod
-    def event_update_state(self):
-        """Updates the state of the activity."""
-        return
-
-    @abstractmethod
-    def event_key_pressed(self, symbol, modifiers):
-        """Reacts to key being pressed."""
-        return
-
-    @abstractmethod
-    def event_key_released(self, symbol, modifiers):
-        """Reacts to key being released."""
+    def event_update_state(self, held_keys):
+        """Updates the state of the activity, given the keys currently held down."""
         return
