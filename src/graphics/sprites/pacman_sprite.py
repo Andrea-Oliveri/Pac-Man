@@ -35,7 +35,7 @@ class PacManSprite(AbstractSprite):
                 else:
                     self._frame_counter += 1
 
-            case PacManStates.MOVING | PacManStates.TURNING:
+            case PacManStates.MOVING:
                 self._frame_counter += 1
 
             case _:

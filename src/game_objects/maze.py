@@ -72,14 +72,16 @@ class Maze:
 
         return index, row, col
 
-    def tile_is_out_of_bounds(self, index, for_ghost_turn_selection=False):
+    def tile_is_out_of_bounds(self, index, treat_outer_columns_as_out_of_bounds=False):
         tile_index, _, col = self._index_convert(index)
 
-        # Turn selection logic also considers the outer-most 1 pixel columns as out of
-        # bounds.
+        # The original game treats outermost columns as out of bounds for direction
+        # selection.
         is_in_outer_col = col == 0 or col == MAZE_TILES_COLS - 1
 
-        return tile_index is None or (for_ghost_turn_selection and is_in_outer_col)
+        return tile_index is None or (
+            treat_outer_columns_as_out_of_bounds and is_in_outer_col
+        )
 
     def tile_is_warp_tunnel(self, index):
         """

@@ -87,9 +87,7 @@ MAZE_START_NUM_PELLET = sum(
 # --------------------------------------------------------------------
 
 # Pac-Man states.
-PacManStates = IntEnum(
-    "PacManStates", ["SPAWNING", "MOVING", "STUCK", "TURNING", "DEAD"]
-)
+PacManStates = IntEnum("PacManStates", ["SPAWNING", "MOVING", "STUCK", "DEAD"])
 
 # Coordinates of tile where Pac-Man starts the game.
 PACMAN_START_POSITION = Vector2(14, 23.5)
@@ -233,7 +231,7 @@ PACMAN_DEATH_ANIMATION_PERIOD_FRAMES = (30, 7, 8, 7, 8, 7, 8, 7, 8, 7, 15)
 GHOSTS_MOVE_ANIMATION_PERIOD_FRAMES = 8
 GHOSTS_FRIGHT_FLASH_ANIMATION_PERIOD_FRAMES = 14
 POWER_PELLET_FLASH_ANIMATION_PERIOD_FRAMES = 10
-TEXT_1UP_FLASH_ANIMATION_PERIOD_FRAMES = 15
+TEXT_1UP_FLASH_ANIMATION_PERIOD_FRAMES = 16
 
 # --------------------------------------------------------------------
 

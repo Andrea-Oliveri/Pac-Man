@@ -149,6 +149,8 @@ class Game(Activity):
             self._pacman.direction = Vector2.UP
         elif key.DOWN in held_keys:
             self._pacman.direction = Vector2.DOWN
+        else:
+            self._pacman.direction = None
 
         # Update level state, without updating graphics.
         match self._level_state:

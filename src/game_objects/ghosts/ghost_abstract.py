@@ -110,7 +110,7 @@ class GhostAbstract(Character, ABC):
                 elif self._direction_next is not None:
                     self._direction = self._direction_next
                 if not maze.tile_is_out_of_bounds(
-                    self._position, for_ghost_turn_selection=True
+                    self._position, treat_outer_columns_as_out_of_bounds=True
                 ):
                     if GhostBehaviour.FRIGHTENED in self._behaviour:
                         self._direction_next = self._frightened_ghost_random_direction(

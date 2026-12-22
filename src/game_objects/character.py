@@ -41,24 +41,27 @@ class Character(ABC):
         else:
             is_stuck = False
 
-        # Perform warping if needed.
-        if maze.tile_is_warp_tunnel(new_position):
-            right_warp_edge = MAZE_TILES_COLS + WARP_TUNNEL_TELEPORT_MARGIN
-            left_warp_edge = -WARP_TUNNEL_TELEPORT_MARGIN
-
-            if new_position.x > right_warp_edge:
-                offset = new_position.x - right_warp_edge
-                new_position.x = left_warp_edge + offset
-            elif new_position.x <= left_warp_edge:
-                offset = left_warp_edge - new_position.x
-                new_position.x = right_warp_edge - offset
+        # Set new position.
+        self._position = new_position
+        self._warp_if_needed(maze)
 
         # Calculate if at new position we are at a tile center or edge.
-        offset_in_tile = getattr(new_position, coord_changing) % 1
+        offset_in_tile = getattr(self._position, coord_changing) % 1
         is_at_tile_center = offset_in_tile == 0.5
         is_at_tile_edge = offset_in_tile == 0.0
 
-        # Set new position.
-        self._position = new_position
-
         return is_stuck, is_at_tile_center, is_at_tile_edge
+
+    def _warp_if_needed(self, maze):
+        if not maze.tile_is_warp_tunnel(self._position):
+            return
+
+        right_warp_edge = MAZE_TILES_COLS + WARP_TUNNEL_TELEPORT_MARGIN
+        left_warp_edge = -WARP_TUNNEL_TELEPORT_MARGIN
+
+        if self._position.x > right_warp_edge:
+            offset = self._position.x - right_warp_edge
+            self._position.x = left_warp_edge + offset
+        elif self._position.x <= left_warp_edge:
+            offset = left_warp_edge - self._position.x
+            self._position.x = right_warp_edge - offset
