@@ -347,18 +347,22 @@ class Game(Activity):
             self._sounds.notify_extra_life()
 
     def _check_ghost_collision(self):
-        life_lost, any_eaten, position = self._ghosts.check_collision(
-            self._maze, self._pacman
+        ghost = self._ghosts.find_collision(
+            self._maze, self._pacman, self._fright_ticks > 0
         )
-        if any_eaten:
+        if ghost is None:
+            return
+
+        if ghost.frightened:
+            ghost.notify_was_just_eaten()
             score = self._score.add_to_score(ScoreActions.EAT_GHOST)
             self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
             # The original game counts ten overflows of a shared six-frame clock.
             # The first overflow may arrive in fewer than six frames.
             self._level_state_counter += 1 - self._clock_phase % SUBSECOND_CLOCK_FRAMES
-            self._graphics.notify_ghost_eaten(score, position)
+            self._graphics.notify_ghost_eaten(score, ghost.position)
             self._sounds.notify_ghost_eaten()
-        if life_lost:
+        else:
             self._set_level_state(LevelStates.PAUSE_BEFORE_DEATH)
             self._sounds.stop()
 

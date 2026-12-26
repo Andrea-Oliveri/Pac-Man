@@ -2,6 +2,9 @@ from src.constants import (
     DOT_COUNTER_LIMIT,
     DOT_GLOBAL_COUNTER_LIMIT,
     DOTS_NOT_EATEN_TIMER_THR,
+    GHOSTS_POWERED_COLLISION_DISTANCE_PIXELS,
+    PIXEL_COORDINATES_RANGE,
+    PIXEL_SIZE,
     SCATTER_CHASE_ALTERNATIONS,
     Ghost,
     GhostBehaviour,
@@ -118,32 +121,37 @@ class GhostsCoordinator:
                     break
         self._check_leave_house(level)
 
-    def check_collision(self, maze, pacman):
+    def find_collision(self, maze, pacman, fright):
+        """Returns the ghost Pac-Man collides with, or None if there is none."""
+        # The original game checks ghosts from Clyde to Blinky and stops at the first
+        # collision. Returning eyes can not collide.
+        ghosts = [ghost for ghost in reversed(self._ghosts) if not ghost.transparent]
+
         pacman_tile = maze.get_tile_center(pacman.tile_position())
+        for ghost in ghosts:
+            if maze.get_tile_center(ghost.tile_position()) == pacman_tile:
+                return ghost
 
-        life_lost = False
-        any_eaten = False
-        collision_position = None
-        for ghost in self._ghosts:
-            ghost_tile = maze.get_tile_center(ghost.tile_position())
+        if fright:
+            for ghost in ghosts:
+                if self._is_within_powered_reach(pacman, ghost):
+                    return ghost
 
-            if pacman_tile != ghost_tile:
-                continue
+        return None
 
-            if ghost.transparent:
-                continue
-
-            if ghost.frightened:
-                ghost.notify_was_just_eaten()
-                any_eaten = True
-                life_lost = False
-                collision_position = ghost.position
-                break
-
-            life_lost = True
-            collision_position = ghost.position
-
-        return life_lost, any_eaten, collision_position
+    @staticmethod
+    def _is_within_powered_reach(pacman, ghost):
+        # The original game compares wrapped differences: only ghosts slightly to the
+        # left of or below Pac-Man are within reach, also across the tunnel's wrap.
+        offsets = (
+            pacman.position.x - ghost.position.x,
+            ghost.position.y - pacman.position.y,
+        )
+        return all(
+            offset / PIXEL_SIZE % PIXEL_COORDINATES_RANGE
+            < GHOSTS_POWERED_COLLISION_DISTANCE_PIXELS
+            for offset in offsets
+        )
 
     def notify_fright_on(self, fright_duration):
         self._request_behaviour_to_all(GhostBehaviour.FRIGHTENED)

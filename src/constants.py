@@ -141,6 +141,11 @@ def CRUISE_ELROY_PELLETS_THR(level):
 PIXEL_SIZE = 1 / 8
 MOVEMENT_CALLS_PER_FRAME = 2
 
+# The maze and both tunnel margins span the original game's 256-pixel coordinate range.
+PIXEL_COORDINATES_RANGE = int(
+    (MAZE_TILES_COLS + 2 * WARP_TUNNEL_TELEPORT_MARGIN) / PIXEL_SIZE
+)
+
 # Below are the are the game's rotating 32-bit movement patterns.
 # Each attempt, bit 15 is read and movement occurs if it is a 1. Then pattern is rotated
 # left one bit.
@@ -458,6 +463,9 @@ GHOSTS_SCATTER_MODE_TARGET_TILES = {
 
 # Target tile to reach when ghost is eaten.
 GHOSTS_EATEN_TARGET_TILE = Vector2(x=13.5, y=11.5)
+
+# While energized, Pac-Man also collides with ghosts less than this distance away.
+GHOSTS_POWERED_COLLISION_DISTANCE_PIXELS = 4
 
 # Target y coord to reach when ghost enters house before resuming chase.
 GHOSTS_EATEN_TARGET_Y_IN_HOUSE = GHOSTS_START_POSITIONS[Ghost.PINKY].y + 0.5
