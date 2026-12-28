@@ -78,11 +78,13 @@ class GhostsCoordinator:
         self._check_leave_house(level)
 
     def update_movement(self, level, maze, pacman, update_only_transparent=False):
+        """
+        Moves either the eyes returning home or all the other ghosts. The original game
+        moves the former separately, also on steps interrupted by a collision.
+        """
         clyde_in_house = self._ghosts[Ghost.CLYDE].is_in_house
         for ghost in self._ghosts:
-            if update_only_transparent and (
-                not ghost.transparent or ghost.was_just_eaten
-            ):
+            if ghost.was_just_eaten or ghost.transparent != update_only_transparent:
                 continue
             ghost.update(
                 level,

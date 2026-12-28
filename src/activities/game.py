@@ -56,6 +56,10 @@ class Game(Activity):
         self._fruit_visible_ticks = 0
         self._clock_phase = 0
         self._movement_attempts = None
+        # Collisions are flagged when detected and only take effect at the next
+        # movement step, as in the original game.
+        self._eaten_ghost_and_awarded_score = None
+        self._pacman_caught = False
 
         self._set_level_state(LevelStates.FIRST_WELCOME)
         self._sounds.notify_first_welcome()
@@ -78,6 +82,8 @@ class Game(Activity):
         self._fright_ticks = 0
         self._fruit_visible_ticks = 0
         self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
+        self._eaten_ghost_and_awarded_score = None
+        self._pacman_caught = False
         self._graphics.reset_level()
 
     def event_draw_screen(self):
@@ -155,26 +161,19 @@ class Game(Activity):
         # Update level state, without updating graphics.
         match self._level_state:
             case LevelStates.PLAYING:
-                self._check_ghost_collision()
-                if self._level_state == LevelStates.PLAYING:
-                    self._update_game_not_graphics()
+                self._update_game_not_graphics()
 
             case LevelStates.PAUSE_AFTER_EATING:
                 if self._level_state_counter <= 1:
+                    # Returning eyes get one last step of the pause before play resumes.
+                    self._update_eyes_movement()
                     self._set_level_state(LevelStates.PLAYING)
                     self._ghosts.notify_clear_was_just_eaten()
-                    self._check_ghost_collision()
-                    if self._level_state == LevelStates.PLAYING:
-                        self._movement_attempts = 1
-                        self._update_game_not_graphics()
+                    self._movement_attempts = 1
+                    self._update_game_not_graphics()
                 else:
                     for _ in range(MOVEMENT_CALLS_PER_FRAME):
-                        self._ghosts.update_movement(
-                            self._level,
-                            self._maze,
-                            self._pacman,
-                            update_only_transparent=True,
-                        )
+                        self._update_eyes_movement()
 
         # Update graphics states.
         match self._level_state:
@@ -285,27 +284,57 @@ class Game(Activity):
             self._fruit_visible_ticks -= 1
 
     def _update_game_not_graphics(self):
-        is_fright_on = lambda: self._fright_ticks > 0
-
         self._ghosts.update_begin(self._level)
         self._pacman.update_begin()
         for _ in range(self._movement_attempts):
-            self._pacman.update_movement(is_fright_on(), self._maze)
-            self._check_pellet(self._pacman.position)
-            self._ghosts.update_movement(self._level, self._maze, self._pacman)
-            if is_fright_on():
-                self._fright_ticks -= 1
-                if not is_fright_on():
-                    self._ghosts.notify_fright_off()
-        self._ghosts.update_end(
-            self._level, self._fright_ticks > 0, self._maze, self._pacman
+            self._update_movement_step()
+
+        # A collision also holds back ghosts in the house and the movement mode timer.
+        interrupted = (
+            self._level_state != LevelStates.PLAYING
+            or self._eaten_ghost_and_awarded_score is not None
+            or self._pacman_caught
         )
-        self._sounds.queue_correct_siren(
-            self._maze.n_pellets_remaining,
-            is_fright_on(),
-            self._ghosts.any_ghost_retreating,
-        )
+        if not interrupted:
+            self._ghosts.update_end(
+                self._level, self._is_fright_on, self._maze, self._pacman
+            )
+        if self._level_state == LevelStates.PLAYING:
+            self._sounds.queue_correct_siren(
+                self._maze.n_pellets_remaining,
+                self._is_fright_on,
+                self._ghosts.any_ghost_retreating,
+            )
         self._movement_attempts = MOVEMENT_CALLS_PER_FRAME
+
+    def _update_movement_step(self):
+        if self._pacman_caught:
+            # Nothing moves anymore.
+            if self._level_state == LevelStates.PLAYING:
+                self._start_death_pause()
+            return
+
+        self._update_eyes_movement()
+        if self._eaten_ghost_and_awarded_score is not None:
+            self._start_eating_pause()
+        if self._level_state != LevelStates.PLAYING:
+            return
+
+        if self._check_ghost_collision():
+            return
+
+        self._pacman.update_movement(self._is_fright_on, self._maze)
+        self._check_pellet(self._pacman.position)
+        self._ghosts.update_movement(self._level, self._maze, self._pacman)
+        if self._is_fright_on:
+            self._fright_ticks -= 1
+            if not self._is_fright_on:
+                self._ghosts.notify_fright_off()
+
+    def _update_eyes_movement(self):
+        self._ghosts.update_movement(
+            self._level, self._maze, self._pacman, update_only_transparent=True
+        )
 
     def _calculate_new_game_state(self):
         pacman_new_position = self._pacman.position
@@ -347,24 +376,35 @@ class Game(Activity):
             self._sounds.notify_extra_life()
 
     def _check_ghost_collision(self):
+        """Flags the collision with a ghost, if any. Returns True if there was one."""
         ghost = self._ghosts.find_collision(
-            self._maze, self._pacman, self._fright_ticks > 0
+            self._maze, self._pacman, self._is_fright_on
         )
         if ghost is None:
-            return
+            return False
 
         if ghost.frightened:
-            ghost.notify_was_just_eaten()
             score = self._score.add_to_score(ScoreActions.EAT_GHOST)
-            self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
-            # The original game counts ten overflows of a shared six-frame clock.
-            # The first overflow may arrive in fewer than six frames.
-            self._level_state_counter += 1 - self._clock_phase % SUBSECOND_CLOCK_FRAMES
-            self._graphics.notify_ghost_eaten(score, ghost.position)
             self._sounds.notify_ghost_eaten()
+            self._eaten_ghost_and_awarded_score = ghost, score
         else:
-            self._set_level_state(LevelStates.PAUSE_BEFORE_DEATH)
-            self._sounds.stop()
+            self._pacman_caught = True
+        return True
+
+    def _start_eating_pause(self):
+        ghost, score = self._eaten_ghost_and_awarded_score
+        self._eaten_ghost_and_awarded_score = None
+
+        ghost.notify_was_just_eaten()
+        self._set_level_state(LevelStates.PAUSE_AFTER_EATING)
+        # The original game counts ten overflows of a shared six-frame clock.
+        # The first overflow may arrive in fewer than six frames.
+        self._level_state_counter += 1 - self._clock_phase % SUBSECOND_CLOCK_FRAMES
+        self._graphics.notify_ghost_eaten(score, ghost.position)
+
+    def _start_death_pause(self):
+        self._set_level_state(LevelStates.PAUSE_BEFORE_DEATH)
+        self._sounds.stop()
 
     def _check_pellet(self, position):
         pellet_type = self._maze.eat_check_pellet(position + Vector2.LEFT * PIXEL_SIZE)
@@ -404,3 +444,6 @@ class Game(Activity):
 
         self._level_state = new_state
         self._level_state_counter = LEVEL_STATES_DURATION[new_state]
+
+    # Defining properties for some private attributes.
+    _is_fright_on = property(lambda self: self._fright_ticks > 0)
